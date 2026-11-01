@@ -2,9 +2,9 @@ import { render } from 'svelte/server'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { goto } from '$app/navigation'
-import { url_with_params } from 'svelte-widgets/url-params'
+import { url_with_params } from 'svelte-widgets/browser'
 import { gallery_count_for } from '../src/lib/gallery.js'
 import {
   cancel_search_write,
@@ -37,6 +37,7 @@ vi.mock(`#lib`, () => {
     {
       slug: `which-band-gap-do-you-mean`,
       title: `Which Band Gap Do You Mean?`,
+      creator: `Gödel`,
       source_types: [`typ`],
       tags: [`physics`, `electronics`],
     },
@@ -192,6 +193,7 @@ it.each([
 it.each([
   [``, [1, 2, 2], 3],
   [`search=ＥＵＬＥＲ+angles`, [0, 2, 1], 2],
+  [`search=godel`, [1, 0, 1], 1], // diacritic-insensitive
   [`tag=physics`, [1, 1, 2], 2],
   [`tag=physics,geometry`, [0, 1, 1], 1],
   [`tag=electronics`, [1, 0, 1], 1],
@@ -275,11 +277,10 @@ it(`keeps visible gallery entries complete and internal links resolvable after c
 
 it.each([
   [`---\n\n**Visible**`, `<hr>\n<p><strong>Visible</strong></p>\n`],
+  // svelte-widgets' strict Markdown has no setext headings, so `---` after text is a rule
   [
     `---\ntitle: Keep me\n---\nAfter`,
-    expect.stringMatching(
-      /^<hr>\n<h2 id="title-keep-me">title: Keep me<a data-heading-anchor[^>]* href="#title-keep-me">[\s\S]+<\/a><\/h2>\n<p>After<\/p>\n$/u,
-    ),
+    `<hr>\n<p>title: Keep me</p>\n<hr>\n<p>After</p>\n`,
   ],
   [`  `, null],
 ])(`renders YAML description %j without frontmatter`, async (description, expected) => {

@@ -1,3 +1,5 @@
+"""Convert rendered diagrams into compressed SVG, PNG, and AVIF assets."""
+
 import os
 import shutil
 import subprocess
@@ -5,6 +7,7 @@ import subprocess
 import yaml
 
 PNG_PPI = "400"
+MAX_SVG_BYTES = 500_000
 # Keep colored text and fine lines at full chroma resolution.
 AVIF_OPTIONS = (
     "-depth 8 -quality 85 -define heic:chroma=444 -define heic:speed=6".split()
@@ -12,10 +15,10 @@ AVIF_OPTIONS = (
 
 
 def compress_svg(svg_path: str) -> None:
-    """Optimize an SVG with svgo, then drop it if still over 500 kB (PNG and PDF cover it)."""
+    """Optimize an SVG with svgo, then drop it if over 500 kB (PNG and PDF cover it)."""
     if shutil.which("svgo"):
-        subprocess.run(["svgo", "--multipass", svg_path])
-    if os.stat(svg_path).st_size > 500_000:
+        subprocess.run(["svgo", "--multipass", svg_path], check=False)
+    if os.stat(svg_path).st_size > MAX_SVG_BYTES:
         os.remove(svg_path)
 
 
@@ -58,22 +61,15 @@ def pdf_to_svg_png_compressed(pdf_path: str) -> None:
 
     if shutil.which("pdf-compressor"):
         print("\n--- pdf-compressor ---")
-        subprocess.run(["pdf-compressor", "--inplace", pdf_path])
+        subprocess.run(["pdf-compressor", "--inplace", pdf_path], check=False)
 
     print("Converting PDF to SVG and compressing")
     if not shutil.which("pdf2svg"):
         print("pdf2svg not found, skipping SVG generation")
-    elif subprocess.run(["pdf2svg", pdf_path, svg_path]).returncode != 0:
+    elif subprocess.run(["pdf2svg", pdf_path, svg_path], check=False).returncode != 0:
         print("pdf2svg failed, skipping SVG generation")
     else:
         compress_svg(svg_path)
-
-    # https://stackoverflow.com/q/52998331
-    if os.getenv("CI") == "true":
-        xml_uri = "/etc/ImageMagick-6/policy.xml"
-        subprocess.run(
-            ["sudo", "sed", "-i", "/disable ghostscript format types/,+6d", xml_uri]
-        )
 
     print("\n--- magick: convert PDF to PNG ---")
     png_args = f"-density {PNG_PPI} -background none".split()

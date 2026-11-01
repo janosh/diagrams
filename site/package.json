@@ -14,31 +14,20 @@
     "#package.json": "./package.json",
     "#assets/*": "../assets/*"
   },
-  "scripts": {
-    "dev": "vp dev",
-    "build": "vp build",
-    "preview": "vp preview",
-    "test": "vitest run",
-    "test:visual": "playwright test",
-    "test:visual:update": "playwright test --update-snapshots"
-  },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
-    "@sveltejs/adapter-static": "^4.0.0",
-    "@sveltejs/enhanced-img": "^1.0.0",
-    "@sveltejs/kit": "^3.1.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "@types/node": "^26.6.5",
+    "@playwright/test": "1.65.2",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/enhanced-img": "^1.0.1",
+    "@sveltejs/kit": "^3.4.1",
+    "@types/node": "^26.6.11",
     "@wooorm/starry-night": "^3.11.0",
-    "svelte": "^5.57.2",
-    "svelte-check": "^4.7.6",
-    "svelte-widgets": "github:janosh/svelte-widgets#main",
-    "svelte2tsx": "^0.7.61",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.9",
+    "svelte-widgets": "https://github.com/janosh/svelte-widgets/releases/download/main-build/svelte-widgets.tgz",
     "temml": "^0.14.0",
     "typescript": "^6.0.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.2.0",
-    "vite-plus": "1.2.0",
-    "vitest": "5.0.4"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0"
   },
-  "packageManager": "pnpm@11.5.0"
+  "packageManager": "pnpm@12.25.1"
 }

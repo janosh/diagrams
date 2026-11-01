@@ -148,7 +148,7 @@
 #let enclose-poles = canvas(length: 1.39cm, {
   let range-xy = 3
   let axis = (..axis-arrow, stroke: 0.5pt)
-  let contour = (stroke: dark-blue, mark: (end: "stealth", scale: 0.5))
+  let contour = (stroke: dark-blue, mark: (end: "stealth", fill: dark-blue, scale: 0.5))
 
   line((-range-xy - 1, 0), (range-xy + 1, 0), ..axis, name: "x-axis")
   content("x-axis.end", $"Re"(p_0)$, anchor: "south-east", padding: 2pt)

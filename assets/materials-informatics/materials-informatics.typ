@@ -125,9 +125,14 @@
   caption(layers.at(1).center_x, [Trained model])
 
   content((property_x, 0), text(size: 42pt)[$hat(alpha)_"iso"$])
+  content((property_x, -1.5), align(center)[isotropic\ polarizability])
   caption(property_x, [Predicted property])
 
   for (from, to) in ((3.5, matrix_left - 0.5), (matrix_right + 0.6, 13.1), (20, property_x - 1.5)) {
-    line((from, 0), (to, 0), stroke: rgb("#888") + 3pt, mark: (end: "stealth", size: 12pt))
+    line((from, 0), (to, 0), stroke: rgb("#888") + 3pt, mark: (
+      end: "stealth",
+      fill: rgb("#888"),
+      size: 12pt,
+    ))
   }
 })

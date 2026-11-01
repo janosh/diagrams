@@ -21,7 +21,7 @@
   let (axis_width, axis_height) = (13.2, 6.4)
   content((0, axis_height + 0.55), text(size: 14pt, scope), anchor: "west")
 
-  let arrow = (mark: (end: "stealth", scale: 0.7), stroke: 0.9pt)
+  let arrow = (mark: (end: "stealth", fill: black, scale: 0.7), stroke: 0.9pt)
   line((0, 0), (axis_width, 0), ..arrow)
   line((0, 0), (0, axis_height), ..arrow)
   content((0.15, axis_height - 0.15), [higher accuracy], anchor: "west")

@@ -70,13 +70,17 @@
       )
       content(pos, $h_#(idx + 1)$)
       let width = if mode == "attention" { (.5, 1, 2, 3).at(idx) * 1pt } else { 1pt }
-      line("neighbor", "center", stroke: teal + width, mark: (end: "stealth", scale: .5))
+      line("neighbor", "center", stroke: teal + width, mark: (
+        end: "stealth",
+        fill: teal,
+        scale: .5,
+      ))
     }
-    line("center", (3, 0), stroke: teal + 1.5pt, mark: (end: "stealth"))
+    line("center", (3, 0), stroke: teal + 1.5pt, mark: (end: "stealth", fill: teal))
     content((3.6, 0), $h′_v$, frame: "circle", padding: 7pt, fill: rgb("#fbe4d4"), stroke: none)
     let (arrow-label, note, note-x) = (
       aggregate: ([aggregate + update], [sum or mean ignores neighbor ordering], -.4),
-      message: ([message + update], $m_(u v)=M(h_u,h_v,e_(u v))$, -.4),
+      message: ([message + update], [message $m_(u v)=M(h_u,h_v,e_(u v))$], -.4),
       attention: ([weighted sum], [thicker arrow = larger learned weight], -.8),
     ).at(mode)
     content((2.2, .65), arrow-label)
@@ -144,7 +148,8 @@
   for (dy, label) in ((2, "B"), (0, "C"), (-2, "D")) {
     let name = "a-to-" + lower(label)
     draw-node((rel: (2, dy), to: "agg-box.east"), label, name)
-    line(name, "agg-box.east", ..arrow-style)
+    // spread the heads along the box edge so converging arrows don't stack into one blob
+    line(name, (rel: (0, 0.12 * dy), to: "agg-box.east"), ..arrow-style)
     aggr-box((rel: (2, 0), to: name), [Aggr(#label)], (2pt, 4pt), "aggr-" + lower(label))
     line("aggr-" + lower(label), name, ..arrow-style)
   }
@@ -161,7 +166,7 @@
     (0, "A", "aggr-d", "d-to-a"),
   ) {
     draw-node((rel: (2, dy), to: parent), label, name)
-    line(name, parent + ".east", ..arrow-style)
+    line(name, (rel: (0, 0.12 * dy), to: parent + ".east"), ..arrow-style)
   }
   content((rel: (0, .7), to: "b-to-a"), "Hop 2")
 })

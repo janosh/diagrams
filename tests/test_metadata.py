@@ -1,13 +1,16 @@
 """Validate diagram metadata at the YAML boundary."""
 
 import os
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from glob import glob
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
 from check_yaml_files import check_yaml_files, load_yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 REQUIRED: dict[str, object] = {
     "title": "Example",
@@ -20,7 +23,7 @@ REQUIRED: dict[str, object] = {
     "metadata_date", [None, date(2024, 2, 29), "2024-02-29", "2020-03"]
 )
 def test_valid_metadata(metadata_date: date | str | None, tmp_path: Path) -> None:
-    """Accept optional provenance, explicit flags, and both supported date precisions."""
+    """Accept optional provenance, explicit flags, and both date precisions."""
     data = REQUIRED | {
         "hide": False,
         "preserve_colors": True,
@@ -42,7 +45,7 @@ def test_valid_metadata(metadata_date: date | str | None, tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize(
-    "field, value, error",
+    ("field", "value", "error"),
     [
         ("preserve_color", True, "Unknown metadata fields"),
         ("title", None, "title"),
@@ -60,7 +63,7 @@ def test_valid_metadata(metadata_date: date | str | None, tmp_path: Path) -> Non
         ("date", "2023-02-29", "date"),
         ("date", "2024-13", "date"),
         ("date", "20240229", "date"),
-        ("date", datetime(2024, 2, 29), "date"),
+        ("date", datetime(2024, 2, 29, tzinfo=UTC), "date"),
         ("authors", [False], "authors"),
         ("references", "citation", "references"),
         ("references", [{"example": "citation"}], "references"),
@@ -80,12 +83,13 @@ def test_invalid_metadata(
     original = source.read_bytes()
     assert check_yaml_files([str(source)]) == 1
     output = capsys.readouterr().out
-    assert str(source) in output and error in output
+    assert str(source) in output
+    assert error in output
     assert source.read_bytes() == original
 
 
 @pytest.mark.parametrize(
-    "document, error",
+    ("document", "error"),
     [
         ("", "mapping"),
         ("- list", "mapping"),
@@ -97,16 +101,18 @@ def test_invalid_metadata(
 def test_invalid_document(
     document: str, error: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Report YAML, root-shape, required-field, and filename failures with file context."""
+    """Report YAML, root-shape, required-field, and filename errors with their path."""
     source = tmp_path / "example.yml"
     source.write_text(document)
     assert check_yaml_files([str(source)]) == 1
     output = capsys.readouterr().out
-    assert str(source) in output and error in output
+    assert str(source) in output
+    assert error in output
 
 
 def test_repository_metadata() -> None:
     """Keep every existing diagram, including hidden entries, valid under the schema."""
     root = os.path.dirname(os.path.dirname(__file__))
     sources = glob(f"{root}/assets/**/*.yml")
-    assert sources and check_yaml_files(sources) == 0
+    assert sources
+    assert check_yaml_files(sources) == 0

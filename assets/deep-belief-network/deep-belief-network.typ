@@ -13,31 +13,34 @@
   for upper in range(3) {
     for lower in range(3) {
       line((upper * gap, top - radius), (lower * gap, mid + radius), stroke: rgb("#60768c") + 0.8pt)
+      // end on each node's rim along the edge so the three heads per node fan out instead of stacking
+      let (dx, dy) = ((lower - upper) * gap, bottom - mid)
+      let (ux, uy) = (dx / calc.norm(dx, dy) * radius, dy / calc.norm(dx, dy) * radius)
       line(
-        (upper * gap, mid - radius),
-        (lower * gap, bottom + radius),
+        (upper * gap + ux, mid + uy),
+        (lower * gap - ux, bottom - uy),
         stroke: rgb("#0b5fa5") + 0.8pt,
-        mark: (end: "stealth", scale: 0.55),
+        mark: (end: "stealth", fill: rgb("#0b5fa5"), scale: 0.55),
       )
     }
   }
   for (height, label, fill) in (
-    (top, $h_2$, rgb("#b9c7d9")),
-    (mid, $h_1$, rgb("#b9c7d9")),
-    (bottom, $x$, rgb("#c6d8d2")),
+    (top, [hidden \ $h_2$], rgb("#b9c7d9")),
+    (mid, [hidden \ $h_1$], rgb("#b9c7d9")),
+    (bottom, [visible \ $x$], rgb("#c6d8d2")),
   ) {
-    content((-44, height), label)
+    content((-56, height), align(center, label))
     for idx in range(3) {
       circle((idx * gap, height), radius: radius, fill: fill, stroke: rgb("#19324f") + 0.9pt)
     }
   }
   for (height, title, body) in (
-    (-35, [Undirected top pair], [RBM prior: $p(h_1,h_2)$]),
+    (-35, [Undirected top pair], [Restricted Boltzmann machine (RBM) prior: $p(h_1,h_2)$]),
     (-155, [Downward generation], [Conditional model: $p(x | h_1)$]),
   ) {
     content(
       (205, height),
-      block(width: 225pt)[#text(size: 16pt, weight: "bold", title) #v(6pt) #body],
+      block(width: 215pt)[#text(size: 16pt, weight: "bold", title) #v(6pt) #body],
       anchor: "west",
       padding: 0pt,
     )

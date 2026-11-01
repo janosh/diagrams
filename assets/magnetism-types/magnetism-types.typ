@@ -247,7 +247,8 @@
   let tip = mark-to(ink.annotation, scale: 0.3)
   line((-sx - 0.12, 0), (sx + 0.18, 0), stroke: axis-stroke, mark: tip)
   line((0, -sy - 0.12), (0, sy + 0.18), stroke: axis-stroke, mark: tip)
-  content((sx + 0.28, -0.02), annotation[$H$])
+  // west-anchored so the label starts past the axis head instead of overlapping it
+  content((sx + 0.22, -0.02), annotation[$H$], anchor: "west")
   content((-0.1, sy + 0.28), annotation[$M$], anchor: "east")
   for (func, stroke) in branches {
     plot-curve(func, sx, sy, stroke: stroke)
@@ -332,7 +333,7 @@
   rect((-band-sx, -band-sy), (band-sx, band-sy), stroke: 0.6pt + ink.hairline)
   line((0, -band-sy), (0, band-sy), stroke: hairline)
   line((-band-sx, 0), (band-sx, 0), stroke: (..hairline, dash: "dashed"))
-  content((band-sx + 0.3, 0), annotation[$E_F$])
+  content((band-sx + 0.1, 0), annotation[$E_F$], anchor: "west")
   content((-band-sx - 0.06, band-sy + 0.04), annotation[$E$], anchor: "south-east")
   for (func, stroke) in bands {
     plot-curve(func, band-sx, band-sy, stroke: stroke)
@@ -351,7 +352,8 @@
       ..mark-to(ink.annotation, scale: 0.35),
       start: "stealth",
     ))
-    content((x + 0.16, (upper + lower) / 2), annotation[$Delta$], anchor: "west")
+    // tucked under the lower band's foot: beside the arrow's middle a rising band runs through it
+    content((x + 0.08, lower), annotation[$Delta$], anchor: "north-west")
   }
 }
 
@@ -482,12 +484,13 @@
           (0, 0),
           start: 200deg,
           stop: 70deg,
-          radius: 0.35,
+          radius: 0.42,
           anchor: "origin",
           stroke: annotate,
           mark: annotate-mark,
         )
-        content((0, 0), annotation[$C_4$])
+        // smaller than the other labels so the arc clears it instead of cutting through the C
+        content((0, 0), text(size: 13pt, annotation[$C_4$]))
       },
       structure-note: [ligand axes rotated $90degree$],
       branches: linear-response(0.4),

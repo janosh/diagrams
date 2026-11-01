@@ -19,6 +19,8 @@ with open(f"{ROOT}/site/package.json") as file:
 
 # Source extensions in README link order, with the language each badge counts.
 LANGUAGES = {".tex": "LaTeX", ".typ": "Typst"}
+# Keep README cells compact: the site lists every reference.
+MAX_PROVENANCE_LINKS = 2
 
 
 @dataclass(frozen=True)
@@ -82,7 +84,7 @@ def get_provenance_links(metadata: dict) -> str:
         if is_doi:
             url = f"https://doi.org{parsed.path}"
         key = url.lower() if is_doi else url
-        if key in links or len(links) == 2:
+        if key in links or len(links) == MAX_PROVENANCE_LINKS:
             return
         label = escape(" ".join(label.split())).translate(
             str.maketrans({"|": "&#124;", "[": "&#91;", "]": "&#93;"})
@@ -143,8 +145,10 @@ def table_cell(diagram: DiagramInfo | None) -> tuple[str, str]:
         for ext in diagram.source_exts
     )
     return (
-        f"[{title}]({SITE_URL}/{name}) "
-        f"<sub>{code_links}{diagram.provenance_links}</sub>",
+        (
+            f"[{title}]({SITE_URL}/{name}) "
+            f"<sub>{code_links}{diagram.provenance_links}</sub>"
+        ),
         image,
     )
 

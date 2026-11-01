@@ -1,3 +1,5 @@
+"""Validate diagram metadata YAML files and report near-duplicate tags."""
+
 import os
 import re
 import unicodedata
@@ -23,8 +25,14 @@ EXPANSIONS: Final[dict[str, str]] = {
     "trafos": "transforms",
 }
 
-# Greek letters α-ω and their capitals to Latin names, e.g. θ -> theta. The last word of
-# the Unicode name handles multi-word names like "FINAL SIGMA" (ς) -> "sigma".
+# Tag pairs at least this similar (difflib ratio) are reported as likely duplicates.
+MIN_TAG_SIMILARITY: Final = 0.85
+
+# Month precision is meaningful; do not invent a day in stored metadata.
+DATE_PATTERN: Final = re.compile(r"\d{4}-\d{2}(-\d{2})?")
+
+# Greek letters U+03B1-U+03C9 and their capitals to Latin names, e.g. θ -> theta.
+# The Unicode name's last word handles multi-word names: "FINAL SIGMA" (ς) -> "sigma".
 GREEK_TO_LATIN: Final[dict[int, str]] = str.maketrans(
     {
         char: name
@@ -40,13 +48,11 @@ def load_yaml(yaml_file: str) -> dict[str, Any]:
     try:
         with open(yaml_file) as file:
             data = yaml.safe_load(file)
-        if not isinstance(data, dict):
-            raise ValueError("Expected a metadata mapping")
         validate_metadata(data)
-        return data
     except Exception as exc:
         exc.add_note(f"{yaml_file=}")
         raise
+    return data
 
 
 def is_text(value: object) -> bool:
@@ -54,8 +60,11 @@ def is_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def validate_metadata(data: dict[str, object]) -> None:
-    """Validate gallery fields while retaining structured provenance and date precision."""
+def validate_metadata(data: object) -> None:
+    """Validate gallery fields, keeping structured provenance and date precision."""
+    if not isinstance(data, dict):
+        msg = f"Expected a metadata mapping, got {type(data).__name__}"
+        raise ValueError(msg)  # noqa: TRY004 -- reported like every other invalid-metadata error
     strings = {
         "title",
         "description",
@@ -75,24 +84,23 @@ def validate_metadata(data: dict[str, object]) -> None:
     for key, value in data.items():
         if key in strings and not is_text(value):
             raise ValueError(f"{key}: expected a nonempty string, got {value!r}")
-        elif key in string_lists:
+        if key in string_lists:
             if not (isinstance(value, list) and value and all(map(is_text, value))):
                 raise ValueError(
-                    f"{key}: expected a nonempty list of nonempty strings, got {value!r}"
+                    f"{key}: expected a nonempty list of nonempty strings, "
+                    f"got {value!r}"
                 )
             if len(value) != len(set(value)):
                 raise ValueError(f"{key}: duplicate entries in {value!r}")
         elif key in flags and type(value) is not bool:
             raise ValueError(f"{key}: expected a boolean, got {value!r}")
-        # Month precision is meaningful; do not invent a day in stored metadata.
         elif key == "date" and type(value) is not date:
-            if not (
-                isinstance(value, str)
-                and re.fullmatch(r"\d{4}-\d{2}(?:-\d{2})?", value)
-            ):
+            date_match = isinstance(value, str) and DATE_PATTERN.fullmatch(value)
+            if not date_match:
                 raise ValueError(f"date: expected YYYY-MM or YYYY-MM-DD, got {value!r}")
+            iso_date = date_match[0] if date_match[1] else f"{date_match[0]}-01"
             try:
-                date.fromisoformat(value if len(value) == 10 else f"{value}-01")
+                date.fromisoformat(iso_date)
             except ValueError as exc:
                 raise ValueError(f"date: invalid calendar date {value!r}") from exc
         elif key == "references" and not (
@@ -109,7 +117,8 @@ def validate_metadata(data: dict[str, object]) -> None:
             )
         ):
             raise ValueError(
-                f"references: expected a list of named reference mappings, got {value!r}"
+                "references: expected a list of named reference mappings, "
+                f"got {value!r}"
             )
         elif key == "attribution" and not (
             isinstance(value, dict)
@@ -138,7 +147,7 @@ def to_param_case(text: str) -> str:
 
 
 def report_similar_tags(yaml_files: list[str]) -> None:
-    """Find minor variations of tags and suggest renaming them for cross-file consistency."""
+    """Find near-duplicate tags and suggest renames for cross-file consistency."""
     print("\nAnalyzing tags across YAML files...")
     print(f"Found {len(yaml_files)} YAML files")
     tag_counts = Counter(tag for path in yaml_files for tag in load_yaml(path)["tags"])
@@ -152,7 +161,8 @@ def report_similar_tags(yaml_files: list[str]) -> None:
         (
             (tag1, tag2, ratio)
             for tag1, tag2 in combinations(tag_counts, 2)
-            if (ratio := SequenceMatcher(None, tag1, tag2).ratio()) >= 0.85
+            if (ratio := SequenceMatcher(None, tag1, tag2).ratio())
+            >= MIN_TAG_SIMILARITY
         ),
         key=lambda pair: pair[2],
         reverse=True,
@@ -168,19 +178,22 @@ def report_similar_tags(yaml_files: list[str]) -> None:
         )
 
 
+def check_title(yaml_file: str) -> None:
+    """Validate a metadata file and require its file name to match its title."""
+    title = load_yaml(yaml_file)["title"]
+    file_name = os.path.splitext(os.path.basename(yaml_file))[0]
+    if file_name not in IGNORE_SET and not (
+        expand_folder_name(file_name) & expand_folder_name(to_param_case(title))
+    ):
+        raise ValueError(f"Filename {file_name!r} does not match title {title!r}")
+
+
 def check_yaml_files(yaml_files: list[str]) -> int:
     """Report invalid metadata and title/filename mismatches without rewriting files."""
     errors = 0
     for yaml_file in yaml_files:
         try:
-            title = load_yaml(yaml_file)["title"]
-            file_name = os.path.splitext(os.path.basename(yaml_file))[0]
-            if file_name not in IGNORE_SET and not (
-                expand_folder_name(file_name) & expand_folder_name(to_param_case(title))
-            ):
-                raise ValueError(
-                    f"Filename {file_name!r} does not match title {title!r}"
-                )
+            check_title(yaml_file)
         except (ValueError, yaml.YAMLError) as exc:
             errors += 1
             print(f"{yaml_file}: {exc}")
