@@ -28,7 +28,9 @@
   content(
     (left, -top),
     block(width: width * 1pt)[
-      #text(size: size, fill: color, weight: weight, if centered { align(center, body) } else {
+      #text(size: size, fill: color, weight: weight, if centered {
+        align(center, body)
+      } else {
         body
       })
     ],

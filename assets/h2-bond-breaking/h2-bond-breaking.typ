@@ -34,7 +34,9 @@
   content(
     (left, -top),
     block(width: width * 1pt)[
-      #text(size: size, fill: color, weight: weight, if centered { align(center, body) } else {
+      #text(size: size, fill: color, weight: weight, if centered {
+        align(center, body)
+      } else {
         body
       })
     ],
@@ -228,7 +230,9 @@
       let same_atom = row_idx == col_idx
       let cell_fill = if same_atom {
         if correlated { rgb("#cdd1d6") } else { orange.lighten(72%) }
-      } else { blue.lighten(if correlated { 53% } else { 78% }) }
+      } else {
+        blue.lighten(if correlated { 53% } else { 78% })
+      }
       rect(
         (left + col_idx * cell_size, -top - row_idx * cell_size),
         (left + (col_idx + 1) * cell_size - 3, -top - (row_idx + 1) * cell_size + 3),

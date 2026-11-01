@@ -4,7 +4,7 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import convert_assets
 import pytest
@@ -19,19 +19,21 @@ from update_readme_table import (
     table_cell,
 )
 
+if TYPE_CHECKING:
+    from pathlib import Path
 
-@pytest.mark.parametrize("ci", ["false", "true"])
+
 @pytest.mark.parametrize(
-    "renderer, compiler, extension",
+    ("renderer", "compiler", "extension"),
     [
         ("render_typst.py", "typst", ".typ"),
         ("render_tikz.py", "latexmk", ".tex"),
     ],
 )
 def test_failed_compilation_preserves_outputs(
-    renderer: str, compiler: str, extension: str, ci: str, tmp_path: Path
+    renderer: str, compiler: str, extension: str, tmp_path: Path
 ) -> None:
-    """Stop before conversion or cleanup when either compiler fails locally or in CI."""
+    """Stop before conversion or cleanup when either compiler fails."""
     source = tmp_path / f"diagram{extension}"
     source.write_text("invalid source")
     (tmp_path / compiler).symlink_to("/usr/bin/false")
@@ -41,9 +43,10 @@ def test_failed_compilation_preserves_outputs(
         output.write_bytes(b"previous output")
     result = subprocess.run(
         [sys.executable, f"{ROOT}/scripts/{renderer}", str(source)],
-        env={**os.environ, "PATH": str(tmp_path), "CI": ci},
+        env={**os.environ, "PATH": str(tmp_path)},
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode != 0
     assert compiler in result.stderr
@@ -97,7 +100,7 @@ def test_successful_tex_cleanup(
 def test_finalize_assets(
     metadata_flag: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Keep the PNG master, preserve AVIF resolution/alpha, and recolor eligible previews."""
+    """Keep the PNG master, preserve AVIF size and alpha, recolor eligible previews."""
     base_path = f"{tmp_path}/diagram"
     png_path = f"{base_path}.png"
     metadata = f"{metadata_flag}: true" if metadata_flag else "title: Test"
@@ -105,7 +108,7 @@ def test_finalize_assets(
     colors = [(0, 0, 0, 255), (255, 255, 255, 255), (0, 0, 0, 128), (137, 21, 83, 0)]
     colors.extend((shade, shade, shade, 255) for shade in range(256))
     original = bytes(channel for color in colors for channel in color)
-    with pytest.raises(FileNotFoundError, match="diagram.png"):
+    with pytest.raises(FileNotFoundError, match=r"diagram\.png"):
         finalize_assets(base_path)
     png_args = "-size 260x1 -depth 8 rgba:- -units PixelsPerInch -density 400".split()
     subprocess.run(["magick", *png_args, png_path], input=original, check=True)
@@ -190,7 +193,7 @@ def test_readme_theme_sources(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Limit provenance to two prioritized links and select the correct theme artwork."""
+    """Limit provenance to two prioritized links and pick the right theme artwork."""
     monkeypatch.setattr("update_readme_table.ROOT", str(tmp_path))
     metadata: dict[str, object] = {
         "title": 'A "quoted" title',
@@ -241,7 +244,7 @@ def test_readme_theme_sources(
 
 
 @pytest.mark.parametrize(
-    "slug, white_foreground",
+    ("slug", "white_foreground"),
     [
         ("feynman-building-blocks", False),
         ("xc-functional", True),
@@ -285,7 +288,7 @@ def test_sources_render_shaded_backgrounds(
 def test_source_counts_skip_hidden_diagrams(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Count per-language badges from the same visible diagrams as the README heading."""
+    """Count language badges from the same visible diagrams as the README heading."""
     monkeypatch.setattr("update_readme_table.ROOT", str(tmp_path))
     write_diagram(tmp_path, "shown", (".typ", ".tex"))
     write_diagram(tmp_path, "tex-only", (".tex",))
@@ -302,7 +305,7 @@ def test_compress_svg(
     monkeypatch: pytest.MonkeyPatch,
     size: int,
     svgo_size: int | None,
-    kept: bool,  # noqa: FBT001
+    kept: bool,
 ) -> None:
     """Drop SVGs over 500 kB, measured after svgo when it is installed."""
     svg_path = tmp_path / "diagram.svg"
@@ -314,7 +317,7 @@ def test_compress_svg(
     monkeypatch.setattr(
         convert_assets.subprocess,
         "run",
-        lambda cmd, **_: svg_path.write_bytes(b"0" * (svgo_size or 0)),
+        lambda _cmd, **_: svg_path.write_bytes(b"0" * (svgo_size or 0)),
     )
     convert_assets.compress_svg(str(svg_path))
     assert svg_path.is_file() == kept

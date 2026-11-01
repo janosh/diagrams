@@ -76,7 +76,9 @@
 ) = content(
   (left, top),
   block(width: width * 1pt)[
-    #text(size: size, fill: color, weight: weight, if centered { align(center, body) } else {
+    #text(size: size, fill: color, weight: weight, if centered {
+      align(center, body)
+    } else {
       body
     })
   ],
@@ -110,18 +112,25 @@
   fill: color,
   stroke: none,
 )
-// Zigzag with 5 full oscillations between straight end points.
+// Zigzag between on-axis end points, about one tooth per 6pt of length (at least 5) so short
+// springs don't bunch into a scribble.
 #let spring(start, end, color: blue, amplitude: 2.4, thickness: 1.3pt) = {
   let (delta_x, delta_y) = (end.at(0) - start.at(0), end.at(1) - start.at(1))
   let distance = calc.sqrt(delta_x * delta_x + delta_y * delta_y)
   assert(distance > 0)
-  let points = range(13).map(sample_idx => {
-    let wave = if sample_idx in (0, 12) { 0 } else if calc.odd(sample_idx) { amplitude } else {
+  let teeth = calc.max(5, 2 * int(calc.round(distance / 12)) - 1)
+  let steps = teeth + 1
+  let points = range(steps + 1).map(sample_idx => {
+    let wave = if sample_idx in (0, steps) {
+      0
+    } else if calc.odd(sample_idx) {
+      amplitude
+    } else {
       -amplitude
     }
     (
-      start.at(0) + delta_x * sample_idx / 12 - delta_y * wave / distance,
-      start.at(1) + delta_y * sample_idx / 12 + delta_x * wave / distance,
+      start.at(0) + delta_x * sample_idx / steps - delta_y * wave / distance,
+      start.at(1) + delta_y * sample_idx / steps + delta_x * wave / distance,
     )
   })
   line(..points, stroke: thickness + color)
@@ -194,7 +203,7 @@
   )[One solvable model connects atomic vibrations, quantum heat capacity, entropy, and solid free energies.]
 
   // === Fixed-site model ===
-  panel(24, 123, 610, 518, 1, [Replace the crystal by local springs], blue, blue_fill, {
+  panel(24, 123, 610, 518, 1, [Interactions → independent springs], blue, blue_fill, {
     label(
       21,
       61,
@@ -245,9 +254,9 @@
       566,
       size: 15pt,
       centered: true,
-    )[Same stiffness $kappa$ and mass $m$; springs attach to sites, not neighboring atoms.]
+    )[Same $kappa$ and $m$; springs tie atoms to equilibrium lattice sites, not each other.]
     callout(20, 368, 570, blue, [Read the restoring force])[
-      $bold(u)_i$ is atom $i$’s displacement from its fixed site. The force points back toward the potential minimum: $F_u = -kappa u$. Doubling $|u|$ quadruples the spring energy. Stiffer springs or lighter atoms have a higher angular frequency $omega_"E"$. This harmonic approximation describes small vibrations about stable sites.
+      Atoms do not interact at all. $bold(u)_i$ is atom $i$’s displacement from its fixed site. The force points back toward the potential minimum: $F_u = -kappa u$. Doubling $|u|$ quadruples the spring energy. Stiffer springs or lighter atoms have a higher angular frequency $omega_"E"$. This harmonic approximation describes small vibrations about stable sites.
     ]
   })
 
@@ -457,9 +466,9 @@
       332,
       641,
       size: 15pt,
-    )[$chevron.l ... chevron.r_lambda$: equilibrium average in the blend. Keep temperature, volume, and the positional constraint fixed along a reversible crystal path. Release the fixed center of mass (or one particle: Einstein molecule) with its analytic free-energy correction.]
+    )[$chevron.l ... chevron.r_lambda$: equilibrium average in the blend. Fix temperature, volume, and the center of mass: without it, the crystal drifts off its sites as springs vanish ($lambda -> 1$) and the integrand blows up. Releasing it (or one particle: Einstein molecule) adds an analytic correction.]
     callout(20, 405, 644, purple, [Use: compare candidate crystal structures])[
-      $lambda in [0,1]$ controls the blend. Sampling each value gives the average in the integral, which adds up the reversible free-energy change. The result includes both energy and entropy through $F = U - T S$. At the same temperature, volume, and particle number, the candidate with lower Helmholtz free energy $F$ is favored.
+      $F$ is not an ensemble average, so no single simulation measures it. Sampling each $lambda in [0,1]$ gives an average; the integral adds them up into the reversible free-energy change. The result includes both energy and entropy through $F = U - T S$. At the same temperature, volume, and particle number, the candidate with lower Helmholtz free energy $F$ is favored.
     ]
   })
 

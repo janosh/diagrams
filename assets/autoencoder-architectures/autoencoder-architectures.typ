@@ -57,7 +57,8 @@
 #let architecture(kind) = canvas(
   length: (plain: 1.38cm, sparse: 1.05cm, vae: 1.21cm, denoise: 1.08cm, conv: 1.7cm).at(kind),
   {
-    let arrow = (stroke: rgb("#61758a") + 1pt, mark: (end: "stealth", scale: .65))
+    let arrow-paint = rgb("#61758a")
+    let arrow = (stroke: arrow-paint + 1pt, mark: (end: "stealth", fill: arrow-paint, scale: .65))
     let input-label = if kind == "denoise" { $tilde(x)$ } else { $x$ }
     let latent-label = if kind in ("vae", "denoise") { $mu, sigma$ } else { $z$ }
     let box-style = (frame: "rect", stroke: none, padding: (x: 8pt, y: 9pt))

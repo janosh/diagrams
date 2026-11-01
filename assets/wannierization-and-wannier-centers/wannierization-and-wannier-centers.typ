@@ -35,7 +35,9 @@
 // Compact support makes neighboring orbitals orthogonal without an overlap model.
 #let local_orbital(position) = if calc.abs(position) < orbital_halfwidth {
   calc.cos(calc.pi * position / (2 * orbital_halfwidth)) / calc.sqrt(orbital_halfwidth)
-} else { 0 }
+} else {
+  0
+}
 #let bloch_real(position, wave_idx) = {
   // Compact support leaves only the nearest cell's orbital in the Bloch sum.
   let cell_idx = int(calc.round(position))

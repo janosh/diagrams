@@ -56,6 +56,7 @@
 }
 
 #cetz.canvas({
+  let head = (end: "stealth", fill: black)
   for (idx, (name, label)) in (
     ("t0", $T_(frak(I))$),
     ("t2in", $T_(2_frak(I))$),
@@ -79,13 +80,23 @@
   // the critical path threads every node left to right in one chain
   let chain = ("t0", "p02", "t2in", "pr2", "t2out", "p21", "t1in", "pr1", "t1out", "p16", "t6")
   for (from, to) in chain.zip(chain.slice(1)) {
-    cetz.draw.line(from + ".right", to + ".left", mark: (end: ">"))
+    cetz.draw.line(from + ".right", to + ".left", mark: head)
   }
   // holding places branch off each input transition and rejoin at its output
   for (from, to) in (("t2in", "p22"), ("p22", "t2out"), ("t1in", "p11"), ("p11", "t1out")) {
-    curve(from + ".right", to + ".left", mark: (end: ">"), bend: 0.3)
+    curve(from + ".right", to + ".left", mark: head, bend: 0.3)
   }
   // the marked feedback place returns the output event to the input
-  bent-line("t6.right", "p60.right", mark: (end: ">"), bend: 0.2)
-  bent-line("p60.left", "t0.left", mark: (end: ">"), bend: 0.18)
+  bent-line("t6.right", "p60.right", mark: head, bend: 0.2)
+  bent-line("p60.left", "t0.left", mark: head, bend: 0.18)
+
+  // Key to the Petri net symbols
+  cetz.draw.content(
+    (10, -5.3),
+    anchor: "north",
+    text(size: 15pt, align(center)[
+      bars: transitions (events) #h(1.5em) circles: places with holding times $τ$, $ρ$ #h(1.5em) dot: token \
+      $frak(I)$ / $frak(O)$: input / output transitions (of the net and of stages 1, 2)
+    ]),
+  )
 })

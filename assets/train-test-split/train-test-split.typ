@@ -16,7 +16,7 @@
     rgb("#ffe680"),
   )
   let (data-header, target-header) = (rgb("#008080"), rgb("#997300"))
-  let arrow-style = (stroke: black + 2pt, mark: (end: "stealth", size: 10pt))
+  let arrow-style = (stroke: black + 2pt, mark: (end: "stealth", fill: black, size: 10pt))
   let matrix-stroke = 0.5pt + rgb("#0099cc")
 
   let (feature-width, target-width, row-height) = (5, 1, 1.0)

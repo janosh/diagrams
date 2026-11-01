@@ -49,7 +49,7 @@
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-<CommandMenu {actions} placeholder="Go to..." />
+<CommandMenu {actions} labels={{ search_placeholder: `Go to...` }} />
 
 <GitHubCorner
   href={repository}

@@ -107,7 +107,9 @@
     let (p, q, dp, dq) = (tri.at(i), tri.at(calc.rem(i + 1, 3)), d.at(i), d.at(calc.rem(i + 1, 3)))
     if (dp > 0 and dq < 0) or (dp < 0 and dq > 0) {
       vals.push(dot(lerp(p, q, dp / (dp - dq)), dir))
-    } else if dp == 0 { vals.push(dot(p, dir)) }
+    } else if dp == 0 {
+      vals.push(dot(p, dir))
+    }
   }
   if vals.len() == 0 { none } else { (calc.min(..vals), calc.max(..vals)) }
 }
@@ -315,7 +317,11 @@
       (m, n)
     } else if (
       dn-hi <= tol and dn-lo < -tol or dm-lo >= -tol and dm-hi > tol
-    ) { (n, m) } else { none }
+    ) {
+      (n, m)
+    } else {
+      none
+    }
     if pair != none and overlap-2d(poly-m, poly-n) { constraints.push(pair) }
   }
   let key = polys.map(poly => poly.map(p => p.at(2)).sum() / poly.len())

@@ -1,3 +1,5 @@
+"""Render a Typst diagram to PDF, SVG, PNG, and AVIF assets."""
+
 import os
 import subprocess
 import sys
@@ -30,7 +32,8 @@ if __name__ == "__main__":
     render_typst(sys.argv[1])
 
     print("\nUpdate readme table listing all figures in assets/")
-    # best-effort post-step (assets are already written); don't fail the render if it errors
+    # Best effort: assets are already written, so a failed update keeps the render.
     subprocess.run(
-        [sys.executable, f"{os.path.dirname(__file__)}/update_readme_table.py"]
+        [sys.executable, f"{os.path.dirname(__file__)}/update_readme_table.py"],
+        check=False,
     )

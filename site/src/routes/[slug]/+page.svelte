@@ -32,7 +32,7 @@
     Overleaf,
   } from 'svelte-widgets/icons'
   import { strip_html } from 'svelte-widgets/utils'
-  import { sync_url_params } from 'svelte-widgets/url-params'
+  import { sync_url_params } from 'svelte-widgets/browser'
 
   let { data } = $props()
   let {

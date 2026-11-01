@@ -67,8 +67,8 @@
 // Density sketch in a dashed circle below a node.
 #let draw-distro(x, y, dist-fn, name: none) = {
   circle((x, y + 0.3), radius: 1, stroke: (dash: "dashed"), name: name)
-  line((x - 0.8, y), (x + 0.8, y), mark: (end: ">", scale: 0.5, fill: black))
-  line((x, y - 0.5), (x, y + 1.1), mark: (end: ">", scale: 0.5, fill: black))
+  line((x - 0.8, y), (x + 0.8, y), mark: (end: "stealth", scale: 0.5, fill: black))
+  line((x, y - 0.5), (x, y + 1.1), mark: (end: "stealth", scale: 0.5, fill: black))
   group({
     translate((x - 0.8, y))
     plot.plot(size: (1.6, 1.1), axis-style: none, y-min: 0, y-max: 1.5, {
@@ -111,7 +111,7 @@
     ("zi", "zi1", "zi-zi1", "mid", $f_(i+1) (z_i)$),
     ("dots2.east", "zk", "zi1-zk", "30%", $f_k (z_(k-1))$),
   ) {
-    line(from, to, mark: (end: ">", fill: black, scale: 0.8, offset: 0.1), name: edge)
+    line(from, to, mark: (end: "stealth", fill: black, scale: 0.8, offset: 0.1), name: edge)
     content(edge + "." + position, label, anchor: "south", padding: (bottom: 3pt))
   }
 
@@ -149,7 +149,12 @@
     circle-node(at(1, 0), name("eq"), "=")
     diamond(at(2, 0), name("x1"), $arrow(x)_(1:d)$, rgb("#cce5ff"))
     diamond(at(0, 1), name("z2"), $arrow(z)_(d+1:D)$, rgb("#ccffcc"))
-    circle-node(at(1, 1), name("g"), if inverse { $arrow(g)^(-1)$ } else { $arrow(g)$ })
+    // shrunk so the -1 stays inside the circle instead of poking into the incoming arrowheads
+    circle-node(at(1, 1), name("g"), if inverse {
+      text(size: 0.75em, $arrow(g)^(-1)$)
+    } else {
+      $arrow(g)$
+    })
     diamond(at(2, 1), name("x2"), $arrow(x)_(d+1:D)$, rgb("#fff5cc"))
     circle-node(at(if inverse { 1.5 } else { 0.5 }, 0.5), name("m"), "m")
 
@@ -247,7 +252,7 @@
       hobby(
         source + "-circle",
         "op-" + source + suffix,
-        mark: (..arrow-style, offset: 5pt),
+        mark: (..arrow-style, fill: color, offset: 5pt),
         stroke: color + 0.75pt,
       )
     }
@@ -274,6 +279,7 @@
     }
     line("x" + str(idx) + ".south", "z" + str(idx) + ".north", stroke: teal + 1pt, mark: (
       end: "stealth",
+      fill: teal,
     ))
     for earlier in range(idx) {
       line("x" + str(earlier) + ".south", ("x" + str(idx), 50%, "z" + str(idx)), stroke: (
@@ -297,17 +303,17 @@ Build a complicated density by composing invertible transformations of a simple 
   (
     [2  A coupling layer is reversible],
     coupling-layer,
-    [Leave one block unchanged; use it to condition an invertible map of the other block. The conditioner itself does not need to be invertible.],
+    [Leave one block unchanged; feed it through the conditioner $m$ to parametrize an invertible map $arrow(g)$ of the other block. The conditioner itself does not need to be invertible.],
   ),
   (
     [3  Affine coupling],
     affine-coupling,
-    [Keep $x_A=z_A$ and transform $x_B=z_B dot exp(s(z_A))+t(z_A)$. Scale and shift depend only on the unchanged block; alternate which block is transformed.],
+    [Keep $x_A=z_A$ and transform $x_B=z_B dot exp(s(z_A))+t(z_A)$. Scale $s$ and shift $t$ depend only on the unchanged block; alternate which block is transformed.],
   ),
   (
     [4  Autoregressive conditioning],
     autoregressive,
-    [For a masked autoregressive flow, coordinate $i$ is conditioned on all earlier data coordinates. A masked network evaluates density in parallel; generation follows the ordering sequentially.],
+    [For a masked autoregressive flow, coordinate $i$ is shifted by $mu_i$ and scaled by $e^(-s_i)$, both conditioned on all earlier data coordinates. A masked network evaluates density in parallel; generation follows the ordering sequentially.],
   ),
 )
 #v(12pt)

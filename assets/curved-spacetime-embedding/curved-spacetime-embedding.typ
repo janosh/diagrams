@@ -72,7 +72,9 @@
 #let visible-runs(samples) = {
   let (runs, run) = ((), ())
   for (p, above) in samples {
-    if visible(p, above: above) { run.push(project(p)) } else {
+    if visible(p, above: above) {
+      run.push(project(p))
+    } else {
       if run.len() > 1 { runs.push(run) }
       run = ()
     }
@@ -160,7 +162,9 @@
   for k in range(1, 9) {
     draw-visible(ring(r-of-z(k * z-top / 8), 180), if k == 8 {
       (stroke: wire-color + 1.4pt)
-    } else { wire })
+    } else {
+      wire
+    })
   }
   for ip in range(24) {
     let phi = ip * 2 * calc.pi / 24
@@ -196,5 +200,9 @@
 
   // embedding height below the funnel
   let bottom = project(surf(r-max, -90deg / 1rad)).at(1)
-  content((0, bottom - 0.45), $z(r) = 2 sqrt(r_s (r - r_s))$, anchor: "north")
+  content((0, bottom - 0.45), anchor: "north", align(center)[
+    $z(r) = 2 sqrt(r_s (r - r_s))$ \
+    $r_s$: Schwarzschild radius \
+    #text(fill: ray-color)[light ray] · #text(fill: ring-color)[planet orbit]
+  ])
 })

@@ -18,7 +18,9 @@
 #let node(pos, body, style, color, leaf: false) = {
   let (fill, stroke, label) = if leaf {
     (color.lighten(78%), color + 2pt, text(fill: color.darken(45%), body))
-  } else { (color, none, text(fill: white, weight: "bold", body)) }
+  } else {
+    (color, none, text(fill: white, weight: "bold", body))
+  }
   circle(pos, radius: style.radius, fill: fill, stroke: stroke)
   content(pos, text(size: style.font-size, align(center, label)))
 }

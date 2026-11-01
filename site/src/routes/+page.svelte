@@ -188,7 +188,7 @@
     options={tags}
     placeholder="Filter by tag..."
     bind:value={filters.tags}
-    style="max-width: 34rem; --sms-bg: var(--input-bg); --sms-options-bg: var(--page-bg)"
+    style="max-width: 34rem; --sms-bg: var(--input-bg); --sms-options-bg: var(--page-bg); --sms-border: 0.5px solid var(--border); --sms-focus-border: var(--sms-border)"
   >
     {#snippet option({ option })}
       <span style="display: flex; justify-content: space-between; gap: 5pt; width: 100%">
@@ -312,6 +312,9 @@
   }
   input::placeholder {
     color: var(--text-color);
+  }
+  div.filters :global(div.multiselect input:focus-visible) {
+    outline: none;
   }
   div.filters {
     display: flex;

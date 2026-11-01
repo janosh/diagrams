@@ -13,7 +13,9 @@
 // so p(x_d | ...) depends only on inputs with smaller degree.
 #let connected(layer-idx, from-degree, to-degree) = if layer-idx == 2 {
   to-degree > from-degree
-} else { to-degree >= from-degree }
+} else {
+  to-degree >= from-degree
+}
 
 #canvas({
   let arrow-style = (mark: (end: "stealth", fill: black, scale: 0.5, offset: 1pt), stroke: .5pt)
@@ -95,5 +97,13 @@
     (made-x, [MADE]),
   ) {
     content((center-x, -1.5), text(weight: "bold", size: 1.5em, label))
+  }
+  // what each panel's markings mean
+  for (center-x, note) in (
+    (fcnn-x, [fully connected]),
+    (mask-x, [black cell = 0:\ connection cut]),
+    (made-x, [masked autoencoder for\ distribution estimation;\ unit numbers = degrees $m(k)$]),
+  ) {
+    content((center-x, -2.05), align(center, note), anchor: "north")
   }
 })

@@ -55,7 +55,7 @@
 }
 
 // Momentum labels and arrowheads around the loop; fractions set their positions.
-#let loop-momenta(radius, momenta, symbol: "stealth", sweep: 1deg, angle: 60deg, fill: black) = {
+#let loop-momenta(radius, momenta, sweep: 1deg) = {
   for (idx, fraction) in momenta {
     let turn = fraction * 360deg
     // trail the label a few degrees behind its arrowhead
@@ -65,13 +65,13 @@
     mark(
       (name: "loop", anchor: turn),
       (name: "loop", anchor: turn + sweep),
-      symbol: symbol,
+      symbol: "stealth",
       width: .25,
       length: .15,
       stroke: .7pt,
       scale: .7,
-      angle: angle,
-      fill: fill,
+      angle: 60deg,
+      fill: black,
     )
   }
 }
@@ -191,7 +191,7 @@
   #let med-rad = 0.13 * radius
   #let vertex = dressed_vertex.with(radius: 0.1 * radius)
   #let q-arrow = (
-    mark: (end: "barbed", fill: black, scale: .5, width: .25, length: .2, angle: 60deg),
+    mark: (end: "stealth", fill: black, scale: .5, length: .2, angle: 60deg),
     stroke: .5pt,
   )
 
@@ -199,13 +199,7 @@
   // Point on the loop at `turn` around it, measured counter-clockwise from 3 o'clock.
   #let on-loop(turn) = at((radius * calc.cos(turn), radius * calc.sin(turn)))
 
-  #let barbed-momenta = loop-momenta.with(
-    radius,
-    symbol: "barbed",
-    sweep: 0.1deg,
-    angle: 70deg,
-    fill: none,
-  )
+  #let tight-momenta = loop-momenta.with(radius, sweep: 0.1deg)
 
   // Straight external legs meeting the loop at 9 and 3 o'clock, each capped by a vertex.
   #let side-legs() = {
@@ -245,7 +239,7 @@
     spacing: 12pt,
     canvas(length: 1.02cm, {
       circle((0, 0), radius: radius, stroke: 1pt, name: "loop")
-      barbed-momenta(((6, 0.0625), (1, 0.1875), (2, 0.3125), (3, 0.4375), (4, 0.625), (5, 0.875)))
+      tight-momenta(((6, 0.0625), (1, 0.1875), (2, 0.3125), (3, 0.4375), (4, 0.625), (5, 0.875)))
 
       cross(at((0, radius)), $partial_k R_(k,i j) (p_1,p_2)$, "north")
       vertex(on-loop(135deg), $G_(k,j k)(p_2,p_3)$, (-1.2, 0.3))
@@ -263,7 +257,7 @@
     }),
     canvas(length: 1.02cm, {
       circle((0, 0), radius: radius, stroke: 1pt, name: "loop")
-      barbed-momenta(((6, 0.125), (3, 0.375), (4, 0.5625), (1, 0.6875), (2, 0.8125), (5, 0.9375)))
+      tight-momenta(((6, 0.125), (3, 0.375), (4, 0.5625), (1, 0.6875), (2, 0.8125), (5, 0.9375)))
 
       cross(at((0, -radius)), $partial_k R_(k,i j)(p_1,p_2)$, "south")
       vertex(on-loop(-45deg), $G_(k,j m)(p_2,p_5)$, (1.2, -0.3))
@@ -283,7 +277,7 @@
     }),
     canvas(length: 1.02cm, {
       circle((0, 0), radius: radius, stroke: 1pt, name: "loop")
-      barbed-momenta(((1, 0.125), (2, 0.375), (3, 0.625), (4, 0.875)))
+      tight-momenta(((1, 0.125), (2, 0.375), (3, 0.625), (4, 0.875)))
 
       cross(at((0, radius)), $partial_k R_(k,i j)(p_1,p_2)$, "north")
       vertex(at((-radius, 0)), $G_(k,j k)(p_2,p_3)$, (-0.2, 0), anchor: "east")

@@ -8,7 +8,9 @@
 // using sinh(2J / k_B T_c) = 1, i.e. 2J / k_B T_c = arcsinh(1) = ln(1 + sqrt(2))
 #let magnetization(x) = if x < 1 {
   calc.pow(1 - calc.pow(calc.sinh(calc.ln(1 + calc.sqrt(2)) / x), -4), 1 / 8)
-} else { 0 }
+} else {
+  0
+}
 
 #canvas({
   let axis-mark = (end: "stealth", fill: black)
@@ -19,8 +21,8 @@
 
   plot.plot(
     size: (8, 5),
-    x-label: $T \/ T_c$,
-    y-label: $m(0,T)$,
+    x-label: [temperature $T \/ T_c$],
+    y-label: [spontaneous magnetization $m(0,T)$],
     y-max: 1.5,
     x-tick-step: 0.5,
     y-tick-step: 0.5,

@@ -1,13 +1,14 @@
 import { goto } from '$app/navigation'
 import { resolve } from '$app/paths'
 import { type Diagram, sorted_diagrams, tags as available_tags } from '#lib'
-import type { QueryParams, UrlParamEntry } from 'svelte-widgets/url-params'
+import type { QueryParams, UrlParamEntry } from 'svelte-widgets/browser'
+import { create_term_matcher } from 'svelte-widgets/match'
 import { strip_html } from 'svelte-widgets/utils'
 import {
   sync_url_params,
   url_with_params,
-  valid_query_param,
-} from 'svelte-widgets/url-params'
+  string_from_param,
+} from 'svelte-widgets/browser'
 
 // searchable text from human-readable fields only, not JSON.stringify(file) which also
 // matched image paths/source code and re-serialized the whole object on every keystroke
@@ -21,7 +22,6 @@ const search_haystack = (file: Diagram): string =>
   ]
     .join(` `)
     .normalize(`NFKC`)
-    .toLowerCase()
 
 // Split on whitespace and drop empties so stray or pasted spaces don't break search.
 const search_terms = (query: string) =>
@@ -36,7 +36,7 @@ class DiagramFilters {
 
   read_url(params: QueryParams) {
     this.search = params.get(`search`) ?? ``
-    this.tag_mode = valid_query_param(params, `tag_mode`, `all`, { all: true, any: true })
+    this.tag_mode = string_from_param(params, `tag_mode`, `all`, { all: true, any: true })
     const labels = (params.get(`tag`) ?? ``).split(`,`).filter(Boolean)
     this.tags = [...new Set(labels)]
   }
@@ -63,11 +63,9 @@ class DiagramFilters {
   }
 
   search_matches = $derived.by(() => {
-    const terms = search_terms(this.search)
-    return sorted_diagrams.filter((diagram) => {
-      const haystack = search_haystack(diagram)
-      return terms.every((term) => haystack.includes(term))
-    })
+    // NFKC on both sides so full-width input (ＥＵＬＥＲ) matches ASCII text
+    const matches = create_term_matcher(this.search.normalize(`NFKC`))
+    return sorted_diagrams.filter((diagram) => matches(search_haystack(diagram)))
   })
 
   // Memoized matches retain the title order used by the gallery and detail navigation.

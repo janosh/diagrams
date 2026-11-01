@@ -73,11 +73,15 @@
   }
 }
 // Edge color by the coordinate that changes along it: r (teal), theta (amber) or phi (blue).
-#let edge-paint(start, end) = if start.at(0) != end.at(0) { teal } else if (
+#let edge-paint(start, end) = if start.at(0) != end.at(0) {
+  teal
+} else if (
   start.at(1) != end.at(1)
 ) {
   amber
-} else { blue }
+} else {
+  blue
+}
 
 // === Linear scaling: the original square example ===
 #let linear_artwork = canvas(length: 1cm, {

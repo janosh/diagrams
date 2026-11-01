@@ -86,10 +86,11 @@
   // Oblique 3D view of the (Re, Im, s) axes
   set-transform(matrix.transform-rotate-dir((1, 1, -2), (0, 2, .3)))
   scale(x: 1.5)
-  let arrow-style = (mark: (end: "stealth", fill: black, scale: 0.5))
-  let guide = gray + .3pt
   // Axes stay dark enough that the site's dark-mode inversion turns them light gray.
-  let axis = rgb("#404040") + .5pt
+  let axis-paint = rgb("#404040")
+  let axis = axis-paint + .5pt
+  let arrow-style = (mark: (end: "stealth", fill: axis-paint, scale: 0.5))
+  let guide = gray + .3pt
 
   // Vertical guides at the corners and the s axis through the origin
   for (x, y) in ((-1, -1), (1, -1), (-1, 1), (1, 1)) {

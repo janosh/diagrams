@@ -19,7 +19,7 @@ Source code for gallery of CeTZ (Typst) and TikZ (LaTeX) diagrams. Built with [S
 2. Start the dev server:
 
    ```sh
-   pnpm dev
+   pnpm exec vp dev
    ```
 
 Navigate to `http://localhost:3000`. You should see a development server with this site running. Edit a component file in `src/`, save it and the page will hot-reload to display your changes.
@@ -29,5 +29,5 @@ Navigate to `http://localhost:3000`. You should see a development server with th
 To build and serve an optimized version of the app, run
 
 ```sh
-pnpm build && pnpm preview
+pnpm exec vp build && pnpm exec vp preview
 ```

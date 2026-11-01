@@ -113,7 +113,7 @@
     line((0, 0, 0.0), (0, 0, 1.3))
   })
   on-layer(8, {
-    content((1.42, 0.6, 0.02), $phi_1$, anchor: "west")
+    content((1.72, 0, 0), $phi_1$, anchor: "west")
     content((-0.7, -0.95, -0.02), $phi_2$, anchor: "north")
     content((0.02, 0.02, 1.47), $V(phi)$, anchor: "south")
   })
@@ -123,29 +123,31 @@
   circle(surface-point(1.0, 30.0), radius: 0.09, fill: rgb("#8b0000"), stroke: none)
 
   // Double downhill arrow sampling the surface profile at fixed bearings, lifted clear of the mesh.
+  // Both bodies share one head on the middle bearing, which stops short of the red minimum.
   on-layer(9, {
-    let (radius-start, radius-stop, arrow-steps) = (0.03, 1.02, 40)
-    let downhill-arrow(theta-deg) = line(
-      ..range(arrow-steps + 1).map(step => {
-        let (coord_x, coord_y, height) = surface-point(
-          radius-start + step / arrow-steps * (radius-stop - radius-start),
-          theta-deg,
-        )
-        (coord_x, coord_y, height + 0.05)
-      }),
-    )
-    // stroked twice: a thick pale body, then a thin dark core to crisp the edges
-    for (paint, thickness, scale) in (
-      (rgb("#c4c4c4"), 1.1pt, 0.56),
-      (rgb("#575757"), 0.42pt, 0.44),
-    ) {
-      set-style(
-        stroke: (paint: paint, thickness: thickness),
-        fill: none,
-        mark: (fill: paint, stroke: paint, scale: scale, end: "stealth"),
-      )
-      for theta in (28.8, 32.8) { downhill-arrow(theta) }
+    let (radius-start, radius-stop, head-length, arrow-steps) = (0.03, 0.9, 0.12, 40)
+    let lifted-point(radius, theta-deg) = {
+      let (coord_x, coord_y, height) = surface-point(radius, theta-deg)
+      (coord_x, coord_y, height + 0.05)
     }
+    let downhill-body(theta-deg) = line(
+      ..range(arrow-steps + 1).map(step => lifted-point(
+        radius-start + step / arrow-steps * (radius-stop - head-length / 4 - radius-start),
+        theta-deg,
+      )),
+    )
+    // stroked twice: a thick pale body, then a thin dark core to crisp the edges. The
+    // bodies clear the axis mark style, which on-layer does not scope, so they end headless.
+    for (paint, thickness) in ((rgb("#c4c4c4"), 1.1pt), (rgb("#575757"), 0.42pt)) {
+      set-style(stroke: (paint: paint, thickness: thickness), fill: none, mark: (end: none))
+      for theta in (28.8, 32.8) { downhill-body(theta) }
+    }
+    line(
+      lifted-point(radius-stop - head-length, 30.8),
+      lifted-point(radius-stop, 30.8),
+      stroke: none,
+      mark: (fill: rgb("#575757"), stroke: rgb("#c4c4c4") + 0.4pt, scale: 0.9, end: "stealth"),
+    )
   })
 }))
 
@@ -155,7 +157,10 @@
   draw.circle((0, 0), radius: radius, stroke: rgb("#008580") + 2pt)
   draw.circle((0, 0), radius: .07, fill: gray)
   draw.circle((radius, 0), radius: .12, fill: radial-color)
-  draw.line((radius, 0), (radius + 1.1, 0), stroke: radial-color + 1.5pt, mark: (end: "stealth"))
+  draw.line((radius, 0), (radius + 1.1, 0), stroke: radial-color + 1.5pt, mark: (
+    end: "stealth",
+    fill: radial-color,
+  ))
   draw.arc(
     (0, 0),
     radius: radius,
@@ -163,10 +168,19 @@
     stop: 45deg,
     anchor: "origin",
     stroke: angular-color + 1.5pt,
-    mark: (end: "stealth"),
+    mark: (end: "stealth", fill: angular-color),
   )
-  draw.content((radius + .15, -.15), text(fill: radial-color)[radial: uphill], anchor: "north-west")
-  draw.content((1.2, 2.3), text(fill: angular-color)[angular: along the valley])
+  draw.content(
+    (radius + .15, -.15),
+    text(fill: radial-color)[radial: uphill \ massive Higgs mode],
+    anchor: "north-west",
+  )
+  draw.content(
+    (1.2, 2.15),
+    text(fill: angular-color)[angular: along the valley \ massless Goldstone mode],
+    anchor: "south",
+  )
+  draw.content((0, -.15), [$phi = 0$: unstable peak], anchor: "north")
   draw.content((0, -radius - .35), [$V=0$ on the ring])
 })
 
@@ -176,7 +190,7 @@ A symmetric energy landscape can have an entire family of equally good minima. C
   (
     [1  A ring of minima],
     figure-0,
-    [The peak at zero field is unstable; all points around the valley have the same potential energy. The selected red point breaks the rotational symmetry of this picture.],
+    [The blue peak at zero field is unstable; all points around the valley have the same potential energy. The selected red point breaks the rotational symmetry of this picture.],
   ),
   (
     [2  Radial and angular directions],

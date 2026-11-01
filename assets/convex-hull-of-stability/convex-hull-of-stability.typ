@@ -10,7 +10,7 @@
   let height = 8
   let point-radius = 0.15
   let line-thickness = 1.5pt
-  let arrow-style = (mark: (end: "stealth"), stroke: line-thickness, fill: black)
+  let arrow-style = (mark: (end: "stealth", fill: black), stroke: line-thickness)
   let hull-color = blue.darken(20%)
   let green = rgb("#4d8000")
   // Darker than Typst's red/orange/gray so labels stay legible on light and inverted dark pages
@@ -140,6 +140,10 @@
   content((rel: (-0.5, 0), to: "y-axis-left.mid"), rotate(
     -90deg,
     reflow: true,
-  )[$Delta E_f$ (energy/atom)])
-  content((rel: (0, -0.5), to: "x-axis.mid"), $x "in" A_(1-x)X_x$)
+  )[formation energy $Delta E_f$ (energy/atom)])
+  content((rel: (0, -0.5), to: "x-axis.mid"), [composition $x$ in $A_(1-x)X_x$])
+  content(
+    (rel: (0, -1.1), to: "x-axis.mid"),
+    [$Delta E_d$: decomposition energy, #h(0.4em) $μ_A$: chemical potential of A],
+  )
 })

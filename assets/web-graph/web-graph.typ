@@ -33,7 +33,8 @@
   }
   let curved(from, to, ctrl) = bezier(rim(from, ctrl), rim(to, ctrl), ctrl, ..arrow)
 
-  // self loop drawn as a bezier starting/ending on the node boundary
+  // self loop drawn as a bezier starting/ending on the node boundary, its legs running nearly
+  // radially into the rim so the arrowhead lines up with the leg it ends
   let self-loop(name, angle) = {
     let center = nodes.at(name)
     let endpoint(offset, dist) = (
@@ -41,10 +42,10 @@
       center.at(1) + dist * radius * calc.sin(angle + offset),
     )
     bezier(
-      endpoint(-14deg, 1),
-      endpoint(14deg, 1),
-      endpoint(-24deg, 3.3),
-      endpoint(24deg, 3.3),
+      endpoint(-18deg, 1),
+      endpoint(18deg, 1),
+      endpoint(-22deg, 3.3),
+      endpoint(22deg, 3.3),
       ..arrow,
     )
   }
@@ -62,4 +63,10 @@
   for (name, angle) in (("d1", 180deg), ("d2", 90deg), ("d3", 90deg), ("d5", 0deg), ("d6", 0deg)) {
     self-loop(name, angle)
   }
+
+  content(
+    (1.5 * dx, -dy - radius - 0.3),
+    anchor: "north",
+    [nodes $d_i$: web documents #h(1.5em) arrows: hyperlinks (loops: self-links)],
+  )
 })

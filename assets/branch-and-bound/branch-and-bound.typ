@@ -38,7 +38,7 @@
     ("p1", "p3", $y <= 1$, (-24, 0)),
     ("p1", "p4", $y >= 2$, (24, 0)),
   ) {
-    line(parent, child, stroke: 1pt, mark: (end: "stealth", scale: 0.7))
+    line(parent, child, stroke: 1pt, mark: (end: "stealth", fill: black, scale: 0.7))
     content((rel: offset, to: (parent, 50%, child)), label)
   }
 
@@ -50,3 +50,6 @@
 })
 #v(12pt)
 *Optimal:* $(x,y)=(2,0), quad z^*=6$
+#v(2pt)
+$U$ = upper bound from the linear-programming (LP) relaxation\
+$L$ = best integer objective found so far (the incumbent)
