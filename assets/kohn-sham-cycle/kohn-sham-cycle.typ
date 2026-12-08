@@ -76,6 +76,7 @@
       anchor: "north",
       name: name,
     )
+    line(parent, name, ..arrow-style)
     parent = name
   }
 
@@ -107,16 +108,6 @@
     padding: (4pt, 2em, 1pt),
   )
 
-  for (start, end) in (
-    "initial",
-    "potential",
-    "hamiltonian",
-    "schrodinger-eq",
-    "density",
-    "criterion",
-  ).windows(2) {
-    line(start, end, ..arrow-style)
-  }
   line("criterion", "energy", ..arrow-style, name: "converged-yes")
 
   // Yes/No labels

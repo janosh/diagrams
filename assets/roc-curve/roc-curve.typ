@@ -3,11 +3,11 @@
 
 // Power-law ROC curves y = x^a, whose area under the curve is 1 / (1 + a).
 #let classifiers = (
-  ("Near-Perfect", 0.01),
-  ("Excellent", 0.15),
-  ("Good", 0.3),
-  ("Fair", 0.6),
-  ("Poor", 0.8),
+  ("Near-Perfect", 0.01, rgb("#0B5FA5") + 1.5pt),
+  ("Excellent", 0.15, rgb("#C2570A") + 1.5pt),
+  ("Good", 0.3, rgb("#12793F") + 1.5pt),
+  ("Fair", 0.6, rgb("#A81E7A") + 1.5pt),
+  ("Poor", 0.8, (paint: rgb("#7A3E9D"), thickness: 1.5pt, dash: "dashed")),
 )
 #let auc(exponent) = calc.round(1 / (1 + exponent), digits: 2)
 
@@ -50,13 +50,7 @@
         x => x,
         label: "Random Guess (AUC = 0.5)",
       )
-      for ((name, exponent), stroke) in classifiers.zip((
-        rgb("#0B5FA5") + 1.5pt,
-        rgb("#C2570A") + 1.5pt,
-        rgb("#12793F") + 1.5pt,
-        rgb("#A81E7A") + 1.5pt,
-        (paint: rgb("#7A3E9D"), thickness: 1.5pt, dash: "dashed"),
-      )) {
+      for (name, exponent, stroke) in classifiers {
         plot.add(
           style: (stroke: stroke),
           domain: (0, 1),

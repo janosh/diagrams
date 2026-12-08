@@ -12,10 +12,7 @@
     if label != none { content(name, label) }
   }
   // point on the perceptron rim in the direction of pos
-  let rim-from(pos) = {
-    let length = calc.sqrt(pos.at(0) * pos.at(0) + pos.at(1) * pos.at(1))
-    (pos.at(0) / length * perceptron-radius, pos.at(1) / length * perceptron-radius)
-  }
+  let rim-from((x, y)) = (x, y).map(coord => coord / calc.norm(x, y) * perceptron-radius)
 
   // Single perceptron: weighted inputs feeding an affine sum and activation
   unit("perceptron", (0, 0), label: $Sigma sigma$, radius: perceptron-radius)
@@ -53,9 +50,9 @@
   content((rel: (0, 1.4), to: "perceptron-out.mid"), [$sigma$: activation function])
 
   // Fully connected network with 3 inputs, 5 hidden units and 2 outputs
-  let inputs = (("i1", (6, .75), $I_1$), ("i2", (6, 0), $I_2$), ("i3", (6, -.75), $I_3$))
+  let inputs = range(3).map(idx => ("i" + str(idx + 1), (6, .75 - idx * .75), $I_#(idx + 1)$))
   let hidden = range(5).map(idx => ("h" + str(idx + 1), (8, 1.5 - idx * .75)))
-  let outputs = (("o1", (10, .75), $O_1$), ("o2", (10, -.75), $O_2$))
+  let outputs = range(2).map(idx => ("o" + str(idx + 1), (10, .75 - idx * 1.5), $O_#(idx + 1)$))
   for (name, pos, label) in inputs {
     unit(name, pos, radius: .16)
     line((rel: (-.85, 0), to: name + ".west"), name + ".west", ..arrow, name: name + "-in")
@@ -64,11 +61,10 @@
   for (name, pos, ..) in hidden + outputs { unit(name, pos, radius: .16) }
   // smaller heads on the dense layer-to-layer edges, where up to five converge on one small unit
   let dense-arrow = (..arrow, mark: (..arrow.mark, scale: .35))
-  for (input-name, ..) in inputs {
-    for (hidden-name, ..) in hidden { line(input-name, hidden-name, ..dense-arrow) }
-  }
-  for (hidden-name, ..) in hidden {
-    for (output-name, ..) in outputs { line(hidden-name, output-name, ..dense-arrow) }
+  for (from-layer, to-layer) in ((inputs, hidden), (hidden, outputs)) {
+    for (from, ..) in from-layer {
+      for (to, ..) in to-layer { line(from, to, ..dense-arrow) }
+    }
   }
   for (name, pos, label) in outputs {
     line(name + ".east", (rel: (.85, 0), to: name + ".east"), ..arrow, name: name + "-out")

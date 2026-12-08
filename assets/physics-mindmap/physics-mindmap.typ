@@ -29,7 +29,7 @@
 // with the radii of the nodes it joins, so links thicken towards the map center.
 #let connect(from, from-style, to, to-style, color) = {
   let ((from-x, from-y), (to-x, to-y)) = (from, to)
-  let length = calc.sqrt(calc.pow(to-x - from-x, 2) + calc.pow(to-y - from-y, 2))
+  let length = calc.norm(to-x - from-x, to-y - from-y)
   // unit normal to the link direction, offsets the trapezoid corners sideways
   let (normal-x, normal-y) = (-(to-y - from-y) / length, (to-x - from-x) / length)
   let (half-from, half-to) = (taper-wide * from-style.radius, taper-narrow * to-style.radius)
@@ -96,10 +96,7 @@
   ),
 )
 
-#let polar(center, angle, dist) = (
-  center.at(0) + calc.cos(angle) * dist,
-  center.at(1) + calc.sin(angle) * dist,
-)
+#let polar((x, y), angle, dist) = (x + calc.cos(angle) * dist, y + calc.sin(angle) * dist)
 
 #canvas({
   let hub-pos = (0, 0)

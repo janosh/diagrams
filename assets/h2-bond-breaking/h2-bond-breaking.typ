@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: circle, content, line, rect
 
 // H2 in STO-3G: fixed nuclei, nonrelativistic Hamiltonian, no fitted curve shapes.
@@ -30,28 +30,32 @@
 #let pale_orange = rgb("#e1d2c7")
 #let pale_teal = rgb("#c7d8d1")
 
-#let label(left, top, width, body, size: 20pt, color: ink, weight: "regular", centered: false) = {
-  content(
-    (left, -top),
-    block(width: width * 1pt)[
-      #text(size: size, fill: color, weight: weight, if centered {
-        align(center, body)
-      } else {
-        body
-      })
-    ],
-    anchor: "north-west",
-    padding: 0pt,
-  )
-}
-#let symbol(center_x, center_y, body, size: 24pt, color: ink) = {
-  content(
-    (center_x, -center_y),
-    text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body),
-    anchor: "center",
-    padding: 0pt,
-  )
-}
+// Text block hung from its top-left corner. Placed natively, since CeTZ's `content` measures
+// each body three times; the zero-size box keeps labels out of the canvas bounds, which the
+// invisible frame rect sets anyway. The cap-height/baseline edges match CeTZ's layout.
+#let label(left, top, width, body, size: 20pt, color: ink, weight: "regular", centered: false) = (
+  ctx => {
+    let body = text(size: size, fill: color, weight: weight, if centered {
+      align(center, body)
+    } else {
+      body
+    })
+    let hung = place(text(top-edge: "cap-height", bottom-edge: "baseline", block(
+      width: width * 1pt,
+      body,
+    )))
+    let pos = util.apply-transform(ctx.transform, (left, -top))
+    (ctx: ctx, drawables: drawable.content(pos, 0, 0, (), box(width: 0pt, height: 0pt, hung)))
+  },
+)
+// Glyphs centered on a point by the canvas itself, again without CeTZ's `content` overhead
+#let symbol(center_x, center_y, body, size: 24pt, color: ink) = (
+  ctx => {
+    let glyphs = text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body)
+    let pos = util.apply-transform(ctx.transform, (center_x, -center_y))
+    (ctx: ctx, drawables: drawable.content(pos, 0, 0, (), glyphs))
+  },
+)
 #let panel(left, top, width, height, fill) = {
   rect((left, -top), (left + width, -top - height), radius: 15, fill: fill, stroke: none)
 }
@@ -73,17 +77,20 @@
     mark: (end: "stealth", scale: 0.42, fill: white),
   )
 }
-#let orbital_cloud(center_x, center_y, radius_x, radius_y, color: blue) = {
-  for idx in range(24) {
-    let scale = 1 - idx / 30
-    circle(
-      (center_x, -center_y),
-      radius: (radius_x * scale, radius_y * scale),
-      fill: color.lighten(95% - idx / 23 * 24%),
-      stroke: none,
-    )
-  }
-}
+// 24 nested ellipses drawn natively in one CeTZ element: separate CeTZ circles cost ~1 ms each
+#let orbital_cloud(center_x, center_y, radius_x, radius_y, color: blue) = (
+  ctx => {
+    let (width, height) = (2 * radius_x, 2 * radius_y)
+    let layers = for idx in range(24) {
+      let scale = (1 - idx / 30) * ctx.length
+      let fill = color.lighten(95% - idx / 23 * 24%)
+      place(center + horizon, ellipse(width: width * scale, height: height * scale, fill: fill))
+    }
+    let body = box(width: width * ctx.length, height: height * ctx.length, layers)
+    let pos = util.apply-transform(ctx.transform, (center_x, -center_y))
+    (ctx: ctx, drawables: drawable.content(pos, width, height, (), body))
+  },
+)
 
 // Columns: R [A], E_RHF - 2E_H, E_UHF - 2E_H, E_FCI - 2E_H [Eh], n_g, n_u.
 #let curve_data = csv(
@@ -480,58 +487,35 @@
 
   let (formula_left, formula_top) = (690, 862)
   panel(formula_left, formula_top, 382, 450, rgb("#cad4e0"))
-  centered_label(
-    formula_left + 18,
-    formula_top + 50,
-    348,
-    [A/B: 1s orbitals on atoms A/B; (1)/(2): electron labels.],
-    color: muted,
-  )
-  centered_label(
-    formula_left + 18,
-    formula_top + 288,
-    348,
-    [$Psi_S$: the pair’s spatial wave; $abs(Psi_S)^2$: probability density.],
-    color: muted,
-  )
-  centered_label(
-    formula_left + 15,
-    formula_top + 15,
-    352,
-    [Cancel the ionic amplitudes],
-    size: 24pt,
-    color: blue,
-    weight: "bold",
-  )
-  centered_label(
-    formula_left + 18,
-    formula_top + 113,
-    348,
-    [$sigma_g = (A + B) / sqrt(2) quad sigma_u = (A - B) / sqrt(2)$],
-    size: 24pt,
-  )
-  centered_label(
-    formula_left + 10,
-    formula_top + 175,
-    362,
-    [$Psi_S = frac(1, sqrt(2)) (sigma_g (1) sigma_g (2) - sigma_u (1) sigma_u (2))$],
-    size: 18pt,
-    color: blue,
-  )
-  centered_label(
-    formula_left + 18,
-    formula_top + 243,
-    348,
-    [$= frac(1, sqrt(2)) (A(1) B(2) + B(1) A(2))$],
-    color: teal,
-  )
-  centered_label(
-    formula_left + 19,
-    formula_top + 343,
-    347,
-    [Superposition: add waves first, then square to get probabilities.\ Same-atom terms cancel; only one-on-each-atom terms survive.],
-    color: muted,
-  )
+  for (dx, dy, width, body, style) in (
+    (18, 50, 348, [A/B: 1s orbitals on atoms A/B; (1)/(2): electron labels.], (color: muted)),
+    (
+      18,
+      288,
+      348,
+      [$Psi_S$: the pair’s spatial wave; $abs(Psi_S)^2$: probability density.],
+      (color: muted),
+    ),
+    (15, 15, 352, [Cancel the ionic amplitudes], (size: 24pt, color: blue, weight: "bold")),
+    (18, 113, 348, [$sigma_g = (A + B) / sqrt(2) quad sigma_u = (A - B) / sqrt(2)$], (size: 24pt)),
+    (
+      10,
+      175,
+      362,
+      [$Psi_S = frac(1, sqrt(2)) (sigma_g (1) sigma_g (2) - sigma_u (1) sigma_u (2))$],
+      (size: 18pt, color: blue),
+    ),
+    (18, 243, 348, [$= frac(1, sqrt(2)) (A(1) B(2) + B(1) A(2))$], (color: teal)),
+    (
+      19,
+      343,
+      347,
+      [Superposition: add waves first, then square to get probabilities.\ Same-atom terms cancel; only one-on-each-atom terms survive.],
+      (color: muted),
+    ),
+  ) {
+    centered_label(formula_left + dx, formula_top + dy, width, body, ..style)
+  }
 
   draw.translate((0, -180))
 
@@ -578,25 +562,23 @@
     centered_label(left + 16, cards_top + 132, 296, body)
   }
 
-  centered_label(
-    30,
-    1500,
-    1040,
-    [H₂ exposes a central DFT challenge: the density can look right while the energy is wrong unless XC captures how electrons avoid each other.],
-    color: teal,
-  )
-  centered_label(
-    30,
-    1560,
-    1040,
-    [Fixed nuclei; curves include nuclear repulsion. $E_h$: hartree, the atomic energy unit. Natural occupations: eigenvalues of the one-electron density matrix. Maps/formula: nonoverlapping 1s orbitals; singlet spin factor suppressed. Clouds are schematic.],
-    color: muted,
-  )
-  centered_label(
-    30,
-    1670,
-    1040,
-    [#link("https://dft.uci.edu/pubs/FNGB05.pdf")[Fuchs et al., JCP 122, 094116 (2005)] · #link("https://dft.uci.edu/teaching/lausanne/ABCDFT.pdf")[Burke: The ABC of DFT, §§4, 7, 11, 13] · #link("https://doi.org/10.1063/1.1672392")[Hehre et al., STO-3G (1969)] · #link("https://ocw.mit.edu/courses/5-61-physical-chemistry-fall-2017/resources/mit5_61f17_lec25/")[MIT: orbital symmetry] · #link("https://web.mit.edu/2.111/www/notes09/spring.pdf")[MIT: singlet spins]],
-    color: muted,
-  )
+  for (top, color, body) in (
+    (
+      1500,
+      teal,
+      [H₂ exposes a central DFT challenge: the density can look right while the energy is wrong unless XC captures how electrons avoid each other.],
+    ),
+    (
+      1560,
+      muted,
+      [Fixed nuclei; curves include nuclear repulsion. $E_h$: hartree, the atomic energy unit. Natural occupations: eigenvalues of the one-electron density matrix. Maps/formula: nonoverlapping 1s orbitals; singlet spin factor suppressed. Clouds are schematic.],
+    ),
+    (
+      1670,
+      muted,
+      [#link("https://dft.uci.edu/pubs/FNGB05.pdf")[Fuchs et al., JCP 122, 094116 (2005)] · #link("https://dft.uci.edu/teaching/lausanne/ABCDFT.pdf")[Burke: The ABC of DFT, §§4, 7, 11, 13] · #link("https://doi.org/10.1063/1.1672392")[Hehre et al., STO-3G (1969)] · #link("https://ocw.mit.edu/courses/5-61-physical-chemistry-fall-2017/resources/mit5_61f17_lec25/")[MIT: orbital symmetry] · #link("https://web.mit.edu/2.111/www/notes09/spring.pdf")[MIT: singlet spins]],
+    ),
+  ) {
+    centered_label(30, top, 1040, body, color: color)
+  }
 })

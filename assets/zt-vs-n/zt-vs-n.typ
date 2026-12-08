@@ -239,17 +239,21 @@
   dense.push(points.last())
   dense
 }
-// zT is drawn bold and the power factor dashed; legend swatches reuse the same strokes.
-#let curve-stroke(idx, curve) = (
-  paint: curve.color,
-  thickness: if idx == 0 { 2.3pt } else { 1.3pt },
-  dash: if curve.label == $S^2 sigma$ { "dashed" } else { "solid" },
-)
 // zT keeps its actual values; every transport curve is scaled to its own maximum.
 #let plot_points = (
   curves
     .enumerate()
-    .map(((idx, curve)) => densify(if idx == 0 { curve.points } else { normalize(curve.points) }))
+    .map(((idx, curve)) => if idx == 0 {
+      curve.points
+    } else {
+      normalize(curve.points)
+    })
+)
+// zT is drawn bold and the power factor dashed; legend swatches reuse the same strokes.
+#let curve_stroke(idx, curve) = (
+  paint: curve.color,
+  thickness: if idx == 0 { 2.3pt } else { 1.3pt },
+  dash: if curve.label == $S^2 sigma$ { "dashed" } else { "solid" },
 )
 #text(size: 25pt, weight: "bold")[Thermoelectric transport]
 #v(12pt)
@@ -276,8 +280,8 @@
     y-label: none,
     legend: none,
     {
-      for (idx, curve) in curves.enumerate() {
-        plot.add(plot_points.at(idx), style: (stroke: curve-stroke(idx, curve)))
+      for (idx, (curve, points)) in curves.zip(plot_points).enumerate() {
+        plot.add(densify(points), style: (stroke: curve_stroke(idx, curve)))
       }
       plot.add-anchor("peak", zt_peak)
     },
@@ -303,7 +307,7 @@
 #v(10pt)
 #align(center)[#for (idx, curve) in curves.enumerate() [#box[#box(
       baseline: -0.3em,
-      line(length: 1.4em, stroke: curve-stroke(idx, curve)),
+      line(length: 1.4em, stroke: curve_stroke(idx, curve)),
     ) #text(
       fill: curve.color,
     )[#curve.name #curve.label #if idx == 0 [(actual)]]] #h(7pt)]]

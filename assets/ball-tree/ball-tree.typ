@@ -61,18 +61,10 @@
     content(pos, node-label(label))
   }
 
-  for (parent, child) in (
-    ("a", "b"),
-    ("a", "c"),
-    ("a", "j"),
-    ("b", "f"),
-    ("b", "d"),
-    ("c", "g"),
-    ("c", "e"),
-    ("c", "i"),
-    ("g", "h"),
-  ) {
-    line("node-" + parent, "node-" + child, stroke: (paint: rgb("#808080"), thickness: 0.6pt))
+  for (parent, children) in (a: ("b", "c", "j"), b: ("f", "d"), c: ("g", "e", "i"), g: ("h",)) {
+    for child in children {
+      line("node-" + parent, "node-" + child, stroke: (paint: rgb("#808080"), thickness: 0.6pt))
+    }
   }
 
   content("node-a.north", [root], anchor: "south", padding: 3pt)

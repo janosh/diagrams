@@ -5,14 +5,14 @@
 #set text(font: "DejaVu Sans Mono", size: 12pt)
 
 #let pure-red = rgb(255, 0, 0)
-#let node-r = .43
-#let tour-r = .58
+#let node-radius = .43
+#let tour-radius = .58
 #let red-dash = (dash: "dashed", paint: pure-red, thickness: 1.2pt)
 
-// point on circle of radius rr around center at angle (degrees)
-#let on-ring(center, ang, rr) = (
-  center.at(0) + rr * calc.cos(ang * 1deg),
-  center.at(1) + rr * calc.sin(ang * 1deg),
+// point at angle (degrees) on the circle of given radius around center
+#let on-ring((center-x, center-y), angle, radius) = (
+  center-x + radius * calc.cos(angle * 1deg),
+  center-y + radius * calc.sin(angle * 1deg),
 )
 
 #canvas({
@@ -32,14 +32,12 @@
   // solid directed edges with labeled midpoints
   let edge(from, to, label, frac: .5) = {
     line(from, to, mark: (end: "stealth", fill: black, scale: .9), stroke: black + 1.7pt)
-    let (x0, y0) = pos(from)
-    let (x1, y1) = pos(to)
-    let mid = (x0 + (x1 - x0) * frac, y0 + (y1 - y0) * frac)
+    let mid = (from, frac * 100%, to)
     content(mid, label, frame: "rect", fill: rgb("#cdd3da"), stroke: none, padding: 1.5pt)
   }
 
   for (name, _) in nodes {
-    circle(pos(name), radius: node-r, fill: rgb("#cdd3da"), stroke: 1.7pt, name: name)
+    circle(pos(name), radius: node-radius, fill: rgb("#cdd3da"), stroke: 1.7pt, name: name)
     content(pos(name), raw(name))
   }
 
@@ -69,18 +67,18 @@
       pos(name),
       start: start * 1deg,
       stop: stop * 1deg,
-      radius: tour-r,
+      radius: tour-radius,
       anchor: "origin",
       stroke: red-dash,
     )
   }
   for ((name-a, _, stop-a), (name-b, start-b, _)) in tour.windows(2) {
     line(
-      on-ring(pos(name-a), stop-a, tour-r),
-      on-ring(pos(name-b), start-b, tour-r),
+      on-ring(pos(name-a), stop-a, tour-radius),
+      on-ring(pos(name-b), start-b, tour-radius),
       stroke: red-dash,
     )
   }
   // name the red tour above the dip between AT and TG
-  content((unit / 2, 2 * unit + tour-r + .4), text(fill: pure-red)[Eulerian cycle])
+  content((unit / 2, 2 * unit + tour-radius + .4), text(fill: pure-red)[Eulerian cycle])
 })

@@ -4,7 +4,7 @@
 #set page(width: auto, height: auto, margin: 4pt, fill: none)
 #set text(size: 12pt)
 
-#let pt-cm = 0.03528
+#let pt-cm = 0.03528 // 1pt in cm, the canvas unit
 
 // Match original TikZ geometry and label distances.
 #let line-len = 8.0
@@ -39,7 +39,7 @@
   content(((start-x + end-x) / 2, brace-y + 8.0 * pt-cm), $y_4$, anchor: "south")
 }
 
-#canvas(length: 1cm, {
+#canvas({
   // Row i puts y_4 in the i-th interval; the right column swaps y_1 and y_2.
   for (row-idx, brace-span) in x-anchor.windows(2).enumerate() {
     let row-y = -row-idx * 1.8

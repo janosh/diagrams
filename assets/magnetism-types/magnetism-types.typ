@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: arc, circle, content, line, rect, rotate, scope, translate
 
 // === palette ===
@@ -109,7 +109,13 @@
     let t = -1 + 2 * idx / samples
     (t * sx, func(t) * sy)
   })
-  line(..pts, stroke: stroke)
+  // raw drawable: a CeTZ `line` resolving each of the 91 points costs ~2 ms per curve
+  (
+    ctx => (
+      ctx: ctx,
+      drawables: drawable.line-strip(util.apply-transform(ctx.transform, ..pts), stroke: stroke),
+    ),
+  )
 }
 
 // Both M(H) helpers return the (function, stroke) pairs `plot-curve` consumes, so a response
@@ -149,8 +155,7 @@
 // channel. `cells` trades smoothness for SVG size: a map that varies with k costs one rect
 // per cell, so raising it eats into the collection's 500 kB SVG budget quadratically.
 #let splitting-map(form, size: 2.0, cells: 22) = {
-  let step = size / cells
-  let corner = -size / 2
+  let step = size / cells * 1cm
   let grid = range(cells).map(row-idx => {
     let ky = -1 + (row-idx + 0.5) * 2 / cells
     range(cells).map(col-idx => form(-1 + (col-idx + 0.5) * 2 / cells, ky))
@@ -160,8 +165,9 @@
   // internal seam between two abutting tiles darkens into a visible hairline, and each tile
   // costs SVG bytes the collection's 500 kB budget cannot spare. A map with no k dependence
   // (s-wave) collapses to one rect; a d-wave map has no equal neighbors and is untouched.
+  // Native rects in one CeTZ `content` (1 canvas unit = 1cm): far cheaper than CeTZ rects.
   let row-start = 0
-  for row-idx in range(cells) {
+  let tiles = for row-idx in range(cells) {
     if row-idx == cells - 1 or grid.at(row-idx + 1) != grid.at(row-idx) {
       let vals = grid.at(row-idx)
       let start = 0
@@ -172,12 +178,11 @@
           // fully transparent rects, and every one of them costs SVG bytes for nothing.
           if calc.abs(val) > 0.005 {
             let paint = if val >= 0 { spin-up } else { spin-down }
-            rect(
-              (corner + start * step, corner + row-start * step),
-              (corner + (col-idx + 1) * step, corner + (row-idx + 1) * step),
-              stroke: none,
+            place(dx: start * step, dy: (cells - 1 - row-idx) * step, std.rect(
+              width: (col-idx + 1 - start) * step,
+              height: (row-idx + 1 - row-start) * step,
               fill: paint.transparentize(100% - 80% * calc.abs(val)),
-            )
+            ))
           }
           start = col-idx + 1
         }
@@ -185,7 +190,8 @@
       row-start = row-idx + 1
     }
   }
-  rect((corner, corner), (-corner, -corner), stroke: 0.6pt + ink.annotation)
+  content((0, 0), box(width: size * 1cm, height: size * 1cm, tiles))
+  rect((-size / 2, -size / 2), (size / 2, size / 2), stroke: 0.6pt + ink.annotation)
 }
 
 // === page setup ===

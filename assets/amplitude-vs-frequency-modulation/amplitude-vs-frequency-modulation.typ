@@ -1,10 +1,9 @@
-#import "@preview/cetz-plot:0.1.4": plot
 #import "@preview/cetz:0.5.3": canvas, draw
 #let label-size = 12pt
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -35,7 +34,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -54,7 +53,7 @@
 #set text(font: "Avenir Next", size: paragraph-size, fill: rgb("#19324f"))
 #set par(leading: 0.55em)
 
-#let (plot-width, plot-height) = (10.0, 1.6)
+#let (plot-width, plot-height, unit) = (10.0, 1.6, 1.05cm)
 
 // `y` is the height of the panel's t-axis; the curve is shifted so that the zero of
 // `y-range` lands on it, which is what lets panels with different scales line up.
@@ -73,16 +72,13 @@
     anchor: "south-west",
   )
 
-  draw.group({
-    draw.translate((0, y - (0 - y-min) / (y-max - y-min) * plot-height))
-    plot.plot(
-      size: (plot-width, plot-height),
-      axis-style: none,
-      y-min: y-min,
-      y-max: y-max,
-      plot.add(style: (stroke: color + 1.3pt), domain: (0, 1), samples: 1600, func),
-    )
-  })
+  // Native `curve` in zero-size content at (0, y), so CeTZ bounds come from the axes, which enclose
+  // the signal: `plot.add` is dominated by per-sample overhead.
+  let scale = plot-height / (y-max - y-min) * unit
+  let pts = range(1600).map(idx => idx / 1599).map(x => (x * plot-width * unit, -func(x) * scale))
+  let (first, ..rest) = pts
+  let body = curve(stroke: color + 1.3pt, curve.move(first), ..rest.map(curve.line))
+  draw.content((0, y), box(place(body)))
 }
 
 // Both columns share the message and carrier; only the bottom (modulated) row differs.
@@ -93,7 +89,7 @@
 // FM: integrate the message into the carrier phase.
 #let fm(x) = 2 * calc.sin(66 * calc.pi * x - 8 * calc.cos(5.5 * calc.pi * x))
 
-#let modulation-figure(name, title, func, color, y-max) = canvas(length: 1.05cm, {
+#let modulation-figure(name, title, func, color, y-max) = canvas(length: unit, {
   signal-row("msg", 4.6, [message signal $x(t)$], message, black, (-2.4, 2.4))
   signal-row("carrier", 2.05, [carrier wave], carrier, blue, (-2.4, 2.4))
   signal-row(name, -.6, title, func, color, (-y-max, y-max))

@@ -9,21 +9,21 @@
 #set text(fill: ink)
 
 #canvas({
-  let zmax = 2.5
+  let z-max = 2.5
   let angular-number = 2
   let level-spacing = 0.85
   let angular-radius = calc.sqrt(angular-number * (angular-number + 1)) * level-spacing
   // Length of L's projection onto the x-y plane for magnetic number m.
   let radial-component(magnetic-number) = calc.sqrt(
-    angular-radius * angular-radius - calc.pow(magnetic-number * level-spacing, 2),
+    calc.pow(angular-radius, 2) - calc.pow(magnetic-number * level-spacing, 2),
   )
 
   for (start, end, label, label-args) in (
-    ((0, -2.7 * level-spacing), (0, zmax), $L_z$, (anchor: "west", padding: (left: 3pt))),
-    ((0, 0), (zmax, 0), $L_y$, (anchor: "south", padding: (bottom: 3pt))),
+    ((0, -2.7 * level-spacing), (0, z-max), $L_z$, (anchor: "west", padding: (left: 3pt))),
+    ((0, 0), (z-max, 0), $L_y$, (anchor: "south", padding: (bottom: 3pt))),
     (
       (0, 0),
-      (-0.75 * zmax, -0.35 * zmax),
+      (-0.75 * z-max, -0.35 * z-max),
       $L_x$,
       (anchor: "north-east", padding: (top: 2pt)),
     ),

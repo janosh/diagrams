@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable
 #import draw: circle, content, line
 
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
@@ -44,23 +44,30 @@
 #let star-rad = 1.08
 
 // March from a point towards the camera; it is hidden if the ray pierces the surface
-// (changes sides) or the star before rising above the rim.
+// (changes sides) or the star before rising above the rim. From above the surface the ray rises
+// and skips the samples that provably stay clear of both (same result, far fewer samples).
 #let visible(p, above: true) = {
+  let (px, py, pz) = p
   let d = sub(cam, p)
-  let u = d.map(c => c / calc.norm(..d))
+  let (ux, uy, uz) = d.map(c => c / calc.norm(..d))
   let t = 0.06
   while true {
-    let q = p.zip(u).map(((a, b)) => a + t * b)
-    let (qx, qy, qz) = q
+    let (qx, qy, qz) = (px + t * ux, py + t * uy, pz + t * uz)
     if qz > z-top + 0.01 { return true }
-    let rq = calc.sqrt(qx * qx + qy * qy)
+    let rq = calc.norm(qx, qy)
     if rq >= 1 and rq <= r-max {
-      let gap = qz - height(rq)
+      let gap = qz - 2 * calc.sqrt(rq - 1)
       if (above and gap < -0.005) or (not above and gap > 0.005) { return false }
     }
-    let to-star = sub(q, star-pos)
-    if dot(to-star, to-star) < star-rad * star-rad { return false }
-    t += 0.07
+    let star-gap = calc.norm(rq, qz - star-pos.at(2)) - star-rad // the star is on the axis
+    if star-gap < 0 { return false }
+    // rq grows at most |u_xy| per unit of t and r-of-z(qz + 0.005) at least along its tangent
+    // (valid for uz > 0, z >= 0), so the surface test can't fail before reach; the star test
+    // can't fail within star-gap.
+    let z-hide = qz + 0.005
+    let surf-gap = (r-of-z(z-hide) - rq) / calc.max(1e-9, calc.norm(ux, uy) - z-hide * uz / 2)
+    let reach = calc.min(surf-gap, star-gap) - 1e-6
+    t += 0.07 * if above { calc.max(1, calc.floor(reach / 0.07)) } else { 1 }
   }
 }
 #let faces-camera(r, phi) = {
@@ -82,10 +89,25 @@
   if run.len() > 1 { runs.push(run) }
   runs
 }
-#let draw-visible(samples, style) = for run in visible-runs(samples) { line(..run, ..style) }
 // a surface point lifted slightly off the surface, with whether its upper side faces the camera
 #let sample(r, phi, lift: 0.01) = (surf(r, phi, lift: lift), faces-camera(r, phi))
 #let ring(r, n, lift: 0.01) = range(n + 1).map(i => sample(r, i * 2 * calc.pi / n, lift: lift))
+#let visible-lines(samples, stroke) = visible-runs(samples).map(run => (run, none, stroke))
+// One CeTZ element holding native Typst curves, given as (.., points, fill, stroke) and painted in
+// order. Far cheaper per shape than CeTZ elements.
+#let native(shapes) = (
+  ctx => {
+    let (xs, ys) = array.zip(..shapes.map(((.., pts, _, _)) => pts).join())
+    let (x-min, x-max) = (calc.min(..xs), calc.max(..xs))
+    let (y-min, y-max) = (calc.min(..ys), calc.max(..ys))
+    let (cx, cy) = ((x-min + x-max) / 2, (y-min + y-max) / 2)
+    let body = box(for (.., pts, fill, stroke) in shapes {
+      let (start, ..rest) = pts.map(((x, y)) => ((x - cx) * ctx.length, (cy - y) * ctx.length))
+      place(curve(fill: fill, stroke: stroke, curve.move(start), ..rest.map(curve.line)))
+    })
+    (ctx: ctx, drawables: drawable.content((cx, cy, 0), x-max - x-min, y-max - y-min, (), body))
+  },
+)
 
 // Light ray in the equatorial plane: u'' + u = (3/2) r_s u^2 with u = 1/r, RK4 in phi.
 #let ray-points = {
@@ -116,9 +138,9 @@
   let n-phi = 60
   let light = (-0.45, -0.55, 0.7).map(c => c / calc.norm(-0.45, -0.55, 0.7))
 
-  // shaded surface patches plus the star as (depth, element), painted back to front
+  // shaded surface patches as (depth, points, fill, stroke), painted back to front around the star
   let star-c = project(star-pos)
-  let items = ()
+  let patches = ()
   for k in range(n-z) {
     let (r0, r1) = (r-of-z(k * z-top / n-z), r-of-z((k + 1) * z-top / n-z))
     for ip in range(n-phi) {
@@ -130,24 +152,21 @@
       // the inner face is lit from the light; the outer face is in shadow
       let lit = if front { 0.35 + 0.65 * calc.max(0, dot(n, light)) } else { 0.15 }
       let fill = color.mix((rgb("#5f84b0"), 100% - lit * 100%), (rgb("#d3dce8"), lit * 100%))
-      let pts = corners.map(project)
-      items.push((
-        corners.map(view-depth).sum() / 4,
-        line(..pts, close: true, fill: fill, stroke: fill + 0.4pt),
-      ))
+      let pts = (corners + corners.slice(0, 1)).map(project)
+      patches.push((corners.map(view-depth).sum() / 4, pts, fill, fill + 0.4pt))
     }
   }
-  items.push((
-    view-depth(star-pos),
-    circle(star-c, radius: star-rad * 0.95, stroke: rgb("#c2410c") + 0.8pt, fill: gradient.radial(
-      // narrow lightness range so the star still reads as glowing once inverted
-      rgb("#ffa94d"),
-      rgb("#f76707"),
-      rgb("#e8590c"),
-      focal-center: (35%, 35%),
-    )),
+  let patches = patches.sorted(key: it => -it.at(0))
+  let split = patches.position(it => it.at(0) < view-depth(star-pos))
+  native(patches.slice(0, split))
+  circle(star-c, radius: star-rad * 0.95, stroke: rgb("#c2410c") + 0.8pt, fill: gradient.radial(
+    // narrow lightness range so the star still reads as glowing once inverted
+    rgb("#ffa94d"),
+    rgb("#f76707"),
+    rgb("#e8590c"),
+    focal-center: (35%, 35%),
   ))
-  for (_, element) in items.sorted(key: it => -it.at(0)) { element }
+  native(patches.slice(split))
 
   // warm glow of the star on the surrounding surface, clear over the star itself
   circle(star-c, radius: 2.6, stroke: none, fill: gradient.radial(
@@ -158,25 +177,21 @@
   ))
 
   // wireframe: rings evenly spaced in height and radial lines every 15 deg
-  let wire = (stroke: wire-color + 0.85pt)
-  for k in range(1, 9) {
-    draw-visible(ring(r-of-z(k * z-top / 8), 180), if k == 8 {
-      (stroke: wire-color + 1.4pt)
-    } else {
-      wire
-    })
-  }
-  for ip in range(24) {
-    let phi = ip * 2 * calc.pi / 24
-    draw-visible(range(0, 61).map(i => sample(r-of-z(i * z-top / 60), phi)), wire)
-  }
-  // throat circle r = r_s
-  draw-visible(ring(1.0, 180).map(((p, _)) => (p, true)), (stroke: wire-color + 1.4pt))
-
-  // planetary orbit
-  draw-visible(ring(r-orbit, 240, lift: 0.02), (
-    stroke: (paint: ring-color, thickness: 1.8pt, dash: "dashed"),
-  ))
+  let (wire, bold) = (wire-color + 0.85pt, wire-color + 1.4pt)
+  native({
+    for k in range(1, 9) {
+      visible-lines(ring(r-of-z(k * z-top / 8), 180), if k == 8 { bold } else { wire })
+    }
+    for ip in range(24) {
+      let phi = ip * 2 * calc.pi / 24
+      visible-lines(range(0, 61).map(i => sample(r-of-z(i * z-top / 60), phi)), wire)
+    }
+    // throat circle r = r_s
+    visible-lines(ring(1.0, 180).map(((p, _)) => (p, true)), bold)
+    // planetary orbit
+    let orbit = (paint: ring-color, thickness: 1.8pt, dash: "dashed")
+    visible-lines(ring(r-orbit, 240, lift: 0.02), orbit)
+  })
 
   // bent light ray, traveling from the near rim around the mass to the far rim
   let ray-runs = visible-runs(

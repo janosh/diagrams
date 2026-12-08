@@ -21,14 +21,18 @@
   (w1, w2, a1, a2)
 }
 
-#let axpy(s, h, k) = s.zip(k).map(((x, dx)) => x + h * dx)
+// Unrolled: zip/map closures in this per-stage helper dominated integration time.
+#let axpy((x1, x2, x3, x4), h, k) = {
+  let (k1, k2, k3, k4) = k
+  (x1 + h * k1, x2 + h * k2, x3 + h * k3, x4 + h * k4)
+}
 
 #let rk4-step(s, h) = {
   let k1 = rhs(s)
   let k2 = rhs(axpy(s, h / 2, k1))
   let k3 = rhs(axpy(s, h / 2, k2))
   let k4 = rhs(axpy(s, h, k3))
-  s.zip(k1, k2, k3, k4).map(((x, a, b, c, d)) => x + h / 6 * (a + 2 * b + 2 * c + d))
+  axpy(s, h / 6, k1.zip(k2, k3, k4).map(((a, b, c, d)) => a + 2 * b + 2 * c + d))
 }
 
 // Total energy, conserved by the exact dynamics (checks the integrator below)
@@ -67,43 +71,43 @@
 
 #let joints(s) = {
   let (t1, t2, ..) = s
-  let p1 = (calc.sin(t1), -calc.cos(t1))
-  (p1, (p1.at(0) + calc.sin(t2), p1.at(1) - calc.cos(t2)))
+  let (x1, y1) = (calc.sin(t1), -calc.cos(t1))
+  ((x1, y1), (x1 + calc.sin(t2), y1 - calc.cos(t2)))
 }
-#let bob-a = run-a.map(s => joints(s).at(1))
-#let bob-b = run-b.map(s => joints(s).at(1))
+#let (bob-a, bob-b) = (run-a, run-b).map(run => run.map(s => joints(s).at(1)))
 
-#let col-a = rgb("#1c6dd0")
-#let col-b = rgb("#e8590c")
-#let ink = rgb("#2b2f36")
+#let (col-a, col-b, ink) = ("#1c6dd0", "#e8590c", "#2b2f36").map(rgb)
 
-#canvas(length: 2.1cm, {
+#let unit = 2.1cm
+#canvas(length: unit, {
   // Lower-bob traces, fading from panel gray (early) to full color (late). Chunks of both runs
-  // are interleaved so the later chunk always lies on top.
+  // are interleaved so the later chunk always lies on top. Native curves in one content element,
+  // since hundreds of CeTZ lines dominated compile time.
   let chunk = 10
   let n-chunks = calc.ceil(n-steps / chunk)
   let fade = rgb("#cdd3da")
-  for c in range(n-chunks) {
-    let i0 = c * chunk
-    let i1 = calc.min(i0 + chunk, n-steps)
-    let f = c / (n-chunks - 1)
-    let width = 1.1pt + 2.5pt * f
+  let (xs, ys) = array.zip(..bob-a, ..bob-b)
+  let (x-min, y-max) = (calc.min(..xs), calc.max(..ys))
+  let to-box((x, y)) = ((x - x-min) * unit, (y-max - y) * unit)
+  let traces = for chunk-idx in range(n-chunks) {
+    let (first, last) = (chunk-idx * chunk, calc.min((chunk-idx + 1) * chunk, n-steps))
+    let progress = chunk-idx / (n-chunks - 1)
+    let width = 1.1pt + 2.5pt * progress
     // While both bobs coincide, the orange run is drawn as a thin core on top of the blue
     // run (two-tone line); after they separate, both get the same width.
-    let (qa, qb) = (bob-a.at(i1), bob-b.at(i1))
-    let sep = calc.min(1, calc.norm(qa.at(0) - qb.at(0), qa.at(1) - qb.at(1)) / 0.5)
+    let ((xa, ya), (xb, yb)) = (bob-a.at(last), bob-b.at(last))
+    let sep = calc.min(1, calc.norm(xa - xb, ya - yb) / 0.5)
     let core = 0.45 + 0.55 * sep * sep * (3 - 2 * sep) // smoothstep from thin core to full width
-    let mix = 0.45 + 0.55 * f
-    for (bob, col, w) in ((bob-a, col-a, width), (bob-b, col-b, width * core)) {
+    let mix = 0.45 + 0.55 * progress
+    for (bob, col, thickness) in ((bob-a, col-a, width), (bob-b, col-b, width * core)) {
       let paint = color.mix((col, 100% * mix), (fade, 100% * (1 - mix)))
-      line(..bob.slice(i0, i1 + 1), stroke: (
-        paint: paint,
-        thickness: w,
-        cap: "round",
-        join: "round",
-      ))
+      let stroke = (paint: paint, thickness: thickness, cap: "round", join: "round")
+      let (start, ..rest) = bob.slice(first, last + 1).map(to-box)
+      place(curve(stroke: stroke, curve.move(start), ..rest.map(curve.line)))
     }
   }
+  let (width, height) = ((calc.max(..xs) - x-min) * unit, (y-max - calc.min(..ys)) * unit)
+  content((x-min, y-max), anchor: "north-west", box(width: width, height: height, traces))
 
   // Initial position of the lower bob
   let start = bob-a.first()
@@ -119,14 +123,12 @@
   ])
 
   // Pendulums at the final time
-  let draw-pendulum(run, col) = {
+  for (run, col) in ((run-a, col-a), (run-b, col-b)) {
     let (p1, p2) = joints(run.last())
     line((0, 0), p1, p2, stroke: (paint: ink, thickness: 2.4pt, cap: "round", join: "round"))
     circle(p1, radius: 0.11, fill: col, stroke: ink + 1.4pt)
     circle(p2, radius: 0.15, fill: col, stroke: ink + 1.4pt)
   }
-  draw-pendulum(run-a, col-a)
-  draw-pendulum(run-b, col-b)
 
   // Pivot
   circle((0, 0), radius: 0.08, fill: ink, stroke: none)

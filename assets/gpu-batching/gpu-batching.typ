@@ -1,29 +1,26 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: bezier, circle, content, line, rect
 #let label-size = 12pt
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card(title, body, caption) = grid(
-  columns: (100%,),
-  block(
-    width: 100%,
-    inset: 12pt,
-    radius: 8pt,
-    fill: rgb("#cdd3da"),
-    breakable: false,
-  )[
-    #text(size: heading-size, weight: "bold", title)
-    #v(8pt)
-    // Measure unconstrained artwork before scaling, including content wider than its card.
-    #layout(size => {
-      let artwork = text(size: label-size, body)
-      std.scale(size.width / measure(artwork).width * 100%, reflow: true, artwork)
-    })
-    #v(7pt)
-    #text(size: paragraph-size, caption)
-  ],
-)
+#let card(title, body, caption) = block(
+  width: 100%,
+  inset: 12pt,
+  radius: 8pt,
+  fill: rgb("#cdd3da"),
+  breakable: false,
+)[
+  #text(size: heading-size, weight: "bold", title)
+  #v(8pt)
+  // Measure unconstrained artwork before scaling, including content wider than its card.
+  #layout(size => {
+    let artwork = text(size: label-size, body)
+    std.scale(size.width / measure(artwork).width * 100%, reflow: true, artwork)
+  })
+  #v(7pt)
+  #text(size: paragraph-size, caption)
+]
 
 #let takeaway(body) = block(
   width: 100%,
@@ -33,6 +30,26 @@
   breakable: false,
   text(size: paragraph-size, body),
 )
+
+// CeTZ spends ~1 ms per shape and ~4 ms per text label, so dense artwork is drawn natively in one
+// CeTZ element (`origin` inside the canvas bounds): `draw(at, unit)` places each body with
+// `at((x, y), body, anchor)` in coordinates relative to `origin`, which alone goes through the
+// canvas transform, so the artwork follows translations but is not scaled or rotated.
+#let native(origin, draw) = (
+  ctx => {
+    let ((x0, y0), unit) = (origin, ctx.length)
+    let at((x, y), body, anchor: start) = place(
+      anchor,
+      dx: (x - x0) * unit,
+      dy: (y0 - y) * unit,
+      body,
+    )
+    let pos = util.apply-transform(ctx.transform, (x0, y0, 0))
+    (ctx: ctx, drawables: drawable.content(pos, 0, 0, (), box(draw(at, unit))))
+  },
+)
+// Same box as a CeTZ `content` label: cap height down to the glyph bounds
+#let tight-text = text.with(top-edge: "cap-height", bottom-edge: "bounds")
 
 #set page(width: 780pt, height: auto, margin: 22pt, fill: none)
 #set text(font: "Avenir Next", size: paragraph-size, fill: rgb("#19324f"))
@@ -188,37 +205,39 @@
         anchor: "west",
       )
 
-      // slot grid
-      for (step, occupants) in schedule.slice(0, calc.min(schedule.len(), window)).enumerate() {
-        for slot in range(slots) {
-          let who = occupants.at(slot)
-          let (x, y) = (step-center(step), slot-y(base-y, slot))
-          let (left, right, top) = (x - box-width / 2, x + box-width / 2, y + row-height)
-          if who == -1 {
-            rect(
-              (left, y),
-              (right, top),
-              stroke: (dash: "dotted", paint: idle-stroke, thickness: 0.6pt),
-              radius: radius,
-            )
-          } else {
-            let color = struct-colors.at(who)
-            rect((left, y), (right, top), fill: color.lighten(60%), stroke: color, radius: radius)
-            content((x, y + row-height / 2))[S#(who + 1)]
-          }
-        }
-      }
-
       line(
         (x0 - 0.2, axis-y),
         (x0 + window * cell + 0.4, axis-y),
         stroke: 0.8pt,
         mark: (end: "stealth", fill: black, scale: 0.5),
       )
-      for step in range(window) {
-        line((step-center(step), axis-y - 0.05), (step-center(step), axis-y + 0.05), stroke: 0.8pt)
-        content((step-center(step), axis-y - 0.12), [#(step + 1)], anchor: "north")
-      }
+
+      native((x0, axis-y), (at, unit) => {
+        let shape = box.with(
+          width: box-width * unit,
+          height: row-height * unit,
+          radius: radius * unit,
+        )
+        for (step, occupants) in schedule.slice(0, calc.min(schedule.len(), window)).enumerate() {
+          let x = step-center(step)
+          for (slot, who) in occupants.enumerate() {
+            let y = slot-y(base-y, slot)
+            let top-left = (x - box-width / 2, y + row-height)
+            if who == -1 {
+              at(top-left, shape(stroke: (dash: "dotted", paint: idle-stroke, thickness: 0.6pt)))
+            } else {
+              let color = struct-colors.at(who)
+              at(top-left, shape(fill: color.lighten(60%), stroke: color))
+              at((x, y + row-height / 2), tight-text[S#(who + 1)], anchor: center + horizon)
+            }
+          }
+        }
+        for step in range(window) {
+          let x = step-center(step)
+          at((x, axis-y + 0.05), std.line(angle: 90deg, length: 0.1 * unit, stroke: 0.8pt))
+          at((x, axis-y - 0.12), tight-text[#(step + 1)], anchor: top + center)
+        }
+      })
       content((x0 + window * cell + 0.4, axis-y - 0.12), [step $t$], anchor: "north-west")
     }
 
@@ -246,34 +265,14 @@
 ]
 
 // === 2  Follow a replacement ===
-// Atoms per structure, fixed while it stays in the batch
-#let structure-atoms = (
-  "1": 50,
-  "2": 45,
-  "3": 55,
-  "4": 40,
-  "5": 20,
-  "6": 60,
-  "7": 35,
-  "8": 45,
-  "9": 30,
-)
-// (step, row, structure, converged) of each occupied batch slot
-#let batch-slots = (
-  (0, 0, "1", true),
-  (0, 1, "2", false),
-  (0, 2, "3", false),
-  (1, 0, "4", true),
-  (1, 1, "2", true),
-  (1, 2, "3", false),
-  (1, 3, "5", true),
-  (2, 0, "3", true),
-  (2, 1, "6", false),
-  (2, 2, "7", false),
-  (3, 0, "6", false),
-  (3, 1, "7", true),
-  (3, 2, "8", false),
-  (3, 3, "9", false),
+// Atoms of structures 1-9, fixed while each stays in the batch
+#let structure-atoms = (50, 45, 55, 40, 20, 60, 35, 45, 30)
+// Per step, the (structure, converged) pair occupying each batch row
+#let batches = (
+  ((1, true), (2, false), (3, false)),
+  ((4, true), (2, true), (3, false), (5, true)),
+  ((3, true), (6, false), (7, false)),
+  ((6, false), (7, true), (8, false), (9, false)),
 )
 #let figure-1 = [
 
@@ -285,25 +284,11 @@
     let title-height = plot.height + 1.5
     let step-x = idx => step.width / 2 + 0.5 + idx * (step.width + step.spacing)
 
-    let blue = rgb("#8bc6f6")
-    let green = rgb("#48BB78")
-    let orange = rgb("#ED8936")
-    let purple-1 = rgb("#cdbfea")
-    let red = rgb("#F56565")
-    let pink = rgb("#ED64A6")
-    let yellow = rgb("#ECC94B")
-    let teal = rgb("#81E6D9")
-    let purple-2 = rgb("#9F7AEA")
-
-    // solid arrow for a structure continuing into the next step
-    let continuing(from, to, color) = bezier(
-      from,
-      to,
-      (rel: (0.5, 0), to: from),
-      (rel: (-0.5, 0), to: to),
-      stroke: color + 0.8pt,
-      mark: (end: "stealth", fill: color, scale: 0.6),
-    )
+    // fill color of structures 1-9
+    let colors = (
+      ..("#8bc6f6", "#48BB78", "#ED8936", "#cdbfea", "#F56565"),
+      ..("#ED64A6", "#ECC94B", "#81E6D9", "#9F7AEA"),
+    ).map(rgb)
 
     // dotted arrow for allocation from / convergence to a pool
     let pool-arrow(from, to, ctrl-from, ctrl-to, color, mark-pos) = bezier(
@@ -315,28 +300,15 @@
       mark: (pos: mark-pos, end: "stealth", fill: color, scale: 0.6, shorten-to: none),
     )
 
-    for (x, label, fill, name, padding) in (
-      (
-        plot.width / 3 - 1,
-        [Initial Structure Pool],
-        rgb(230, 255, 230),
-        "initial-pool",
-        (7pt, 9pt, 8pt),
-      ),
-      (
-        2 * plot.width / 3 + 1,
-        [Converged Structure Pool],
-        rgb(255, 230, 230),
-        "relaxed-pool",
-        (7pt, 9pt, 4pt),
-      ),
+    for (x, title, fill, name, bottom-pad) in (
+      (plot.width / 3 - 1, [Initial Structure Pool], rgb(230, 255, 230), "initial-pool", 8pt),
+      (2 * plot.width / 3 + 1, [Converged Structure Pool], rgb(255, 230, 230), "relaxed-pool", 4pt),
     ) {
-      let body = text(size: 14pt, label)
       content(
         (x, title-height - 1.2),
-        body,
+        text(size: 14pt, title),
         frame: "rect",
-        padding: padding,
+        padding: (7pt, 9pt, bottom-pad),
         stroke: none,
         fill: fill,
         name: name,
@@ -358,21 +330,8 @@
       anchor: "north-west",
     )
 
-    let colors = (
-      "1": blue,
-      "2": green,
-      "3": orange,
-      "4": purple-1,
-      "5": red,
-      "6": pink,
-      "7": yellow,
-      "8": teal,
-      "9": purple-2,
-    )
-
     // memory-usage region, atom total and step label per batch
-    for idx in range(4) {
-      let batch = batch-slots.filter(entry => entry.first() == idx)
+    for (idx, batch) in batches.enumerate() {
       let name = "batch" + str(idx + 1)
       rect(
         (step-x(idx) - step.width / 2, step.y-offset),
@@ -384,34 +343,45 @@
       )
       content(
         (rel: (0, 0.1), to: name + ".north"),
-        [#batch.map(entry => structure-atoms.at(entry.at(2))).sum() atoms total],
+        [#batch.map(((idx, _)) => structure-atoms.at(idx - 1)).sum() atoms total],
         anchor: "south",
       )
       content((rel: (0, -0.7), to: name + ".south"), [*Step #(idx + 1)*])
     }
 
     let base-y = step.y-offset + 0.8
-    for (step-idx, row, label, converged) in batch-slots {
-      let (x, y) = (step-x(step-idx), base-y + row * structure.row-height)
-      // repeat appearances of a structure that has not relaxed yet get a -2, -3, ... suffix
-      let repeats = batch-slots.filter(entry => entry.at(2) == label and entry.first() < step-idx)
-      let name = (
-        "struct-" + label + if repeats.len() > 0 { "-" + str(repeats.len() + 1) } else { "" }
-      )
-      rect(
-        (x - structure.width / 2, y - 0.4),
-        (rel: (structure.width, 0.8)),
-        fill: colors.at(label).lighten(50%),
-        stroke: 0.5pt,
-        radius: 0.2, // max 0.2 due to CeTZ 0.5.0 border anchor bug with rounded rects
-        name: name,
-      )
-      content(name, [Structure #label])
-      content((rel: (0, -0.5), to: name), [#structure-atoms.at(label) atoms], anchor: "north")
-      if converged {
-        content((rel: (0.1, 0), to: name + ".east"), text(fill: rgb("#2E7D32"))[✓], anchor: "west")
-      }
+    // Box anchors as CeTZ resolves them: compass anchors lie where the ray toward the
+    // bounding-box corner meets the rounded corner, |s (w, h) - (w - r, h - r)| = r for ray scale s.
+    let (half-w, half-h, corner) = (structure.width / 2, 0.4, 0.2)
+    let (cx, cy) = (half-w - corner, half-h - corner)
+    let (diag-sq, dot) = (half-w * half-w + half-h * half-h, half-w * cx + half-h * cy)
+    let center-sq = cx * cx + cy * cy - corner * corner
+    let ray-scale = (dot + calc.sqrt(dot * dot - diag-sq * center-sq)) / diag-sq
+    let north-east = (ray-scale * half-w, ray-scale * half-h)
+    let north-west = (-ray-scale * half-w, ray-scale * half-h)
+    // point offset by (dx, dy) from the center of structure `idx`'s box in step `step-idx`
+    let box-at(idx, step-idx, (dx, dy)) = {
+      let row = batches.at(step-idx).position(((other, _)) => other == idx)
+      (step-x(step-idx) + dx, base-y + row * structure.row-height + dy)
     }
+
+    native((0, 0), (at, unit) => for (step-idx, batch) in batches.enumerate() {
+      for (row, (idx, converged)) in batch.enumerate() {
+        let (x, y) = (step-x(step-idx), base-y + row * structure.row-height)
+        at((x - half-w, y + half-h), std.rect(
+          width: structure.width * unit,
+          height: 2 * half-h * unit,
+          fill: colors.at(idx - 1).lighten(50%),
+          stroke: 0.5pt,
+          radius: corner * unit,
+        ))
+        at((x, y), tight-text[Structure #idx], anchor: center + horizon)
+        at((x, y - 0.5), tight-text[#structure-atoms.at(idx - 1) atoms], anchor: top + center)
+        if converged {
+          at((x + half-w + 0.1, y), tight-text(fill: rgb("#2E7D32"))[✓], anchor: horizon)
+        }
+      }
+    })
 
     // continuation dots after step 4
     for row in range(4) {
@@ -426,38 +396,43 @@
     }
 
     // structures that survive a step reappear in the next one
-    for (from, to, color) in (
-      ("struct-2", "struct-2-2", green),
-      ("struct-3", "struct-3-2", orange),
-      ("struct-3-2", "struct-3-3", orange),
-      ("struct-6", "struct-6-2", pink),
-      ("struct-7", "struct-7-2", yellow),
-    ) {
-      continuing(from + ".east", to + ".west", color)
+    for (idx, step-idx) in ((2, 0), (3, 0), (3, 1), (6, 2), (7, 2)) {
+      let (from, to) = (box-at(idx, step-idx, (half-w, 0)), box-at(idx, step-idx + 1, (-half-w, 0)))
+      let color = colors.at(idx - 1)
+      bezier(
+        from,
+        to,
+        (rel: (0.5, 0), to: from),
+        (rel: (-0.5, 0), to: to),
+        stroke: color + 0.8pt,
+        mark: (end: "stealth", fill: color, scale: 0.6),
+      )
     }
 
     // relaxed structures peel off to the converged pool
-    for (anchor, ctrl-to, color, mark-pos) in (
-      ("struct-1.north-east", (-0.25, -0.5), blue, 30%),
-      ("struct-2-2.north-east", (0, -0.5), green, 50%),
-      ("struct-4.north-east", (0.25, -0.5), purple-1, 50%),
-      ("struct-5.north-east", (0.5, -0.5), red, 50%),
-      ("struct-3-3.north-east", (0.25, -5), orange, 50%),
-      ("struct-7-2.north-east", (0.75, -0.5), yellow, 25%),
+    for (idx, step-idx, ctrl-to, mark-pos) in (
+      (1, 0, (-0.25, -0.5), 30%),
+      (2, 1, (0, -0.5), 50%),
+      (4, 1, (0.25, -0.5), 50%),
+      (5, 1, (0.5, -0.5), 50%),
+      (3, 2, (0.25, -5), 50%),
+      (7, 3, (0.75, -0.5), 25%),
     ) {
-      pool-arrow(anchor, "relaxed-pool.south", (0, 0.5), ctrl-to, color, mark-pos)
+      let from = box-at(idx, step-idx, north-east)
+      pool-arrow(from, "relaxed-pool.south", (0, 0.5), ctrl-to, colors.at(idx - 1), mark-pos)
     }
 
     // freed capacity is refilled from the initial pool
-    for (anchor, ctrl-from, color, mark-pos) in (
-      ("struct-4.north-west", (-0.5, -5), purple-1, 50%),
-      ("struct-5.north-east", (0.15, -0.5), red, 50%),
-      ("struct-6.north-west", (-0.15, -0.5), pink, 20%),
-      ("struct-7.north-west", (-0.3, -0.5), yellow, 20%),
-      ("struct-8.north-west", (-0.4, -0.5), teal, 50%),
-      ("struct-9.north-west", (-0.25, -0.5), purple-2, 50%),
+    for (idx, step-idx, side, ctrl-from, mark-pos) in (
+      (4, 1, north-west, (-0.5, -5), 50%),
+      (5, 1, north-east, (0.15, -0.5), 50%),
+      (6, 2, north-west, (-0.15, -0.5), 20%),
+      (7, 2, north-west, (-0.3, -0.5), 20%),
+      (8, 3, north-west, (-0.4, -0.5), 50%),
+      (9, 3, north-west, (-0.25, -0.5), 50%),
     ) {
-      pool-arrow("initial-pool.south", anchor, ctrl-from, (0, 0.5), color, mark-pos)
+      let to = box-at(idx, step-idx, side)
+      pool-arrow("initial-pool.south", to, ctrl-from, (0, 0.5), colors.at(idx - 1), mark-pos)
     }
   })
 ]

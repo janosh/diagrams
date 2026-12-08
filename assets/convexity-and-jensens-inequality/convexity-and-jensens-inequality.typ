@@ -4,7 +4,7 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -35,7 +35,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -55,8 +55,7 @@
 #set par(leading: 0.55em)
 
 // Tangents and chords, dark enough to stand out on the gray cards in both site themes.
-#let tangent-color = rgb("#d62d20")
-#let chord-color = rgb("#b24e28")
+#let (tangent-color, chord-color) = (rgb("#d62d20"), rgb("#b24e28"))
 
 // Shared frame for the tangent comparisons in panels 1 and 2.
 #let comparison-plot(tick-step, legend, curves, ..args) = canvas(length: 1.2cm, {
@@ -95,20 +94,17 @@
   )
 })
 
-// === 1  Convex: above a tangent ===
-#let figure-0 = comparison-plot(1, "inner-north-west", (
+#let convex-tangent = comparison-plot(1, "inner-north-west", (
   (blue, (0.01, 2.7), 100, $x ln(x)$, x => x * calc.ln(x)),
   (tangent-color, (0, 2.7), 50, [$x-1$ (tangent)], x => x - 1),
 ))
 
-// === 2  Concave: below a tangent ===
-#let figure-1 = comparison-plot(0.2, "inner-north-east", x-min: 0, x-max: 1, (
+#let concave-tangent = comparison-plot(0.2, "inner-north-east", x-min: 0, x-max: 1, (
   (blue, (0.01, 1), 100, $-x ln(x)$, x => -x * calc.ln(x)),
   (tangent-color, (0, 1), 50, [$1-x$ (tangent)], x => 1 - x),
 ))
 
-// === 3  Concave: above a chord ===
-#let figure-2 = canvas(length: 1.6cm, {
+#let concave-chord = canvas(length: 1.6cm, {
   let axis-mark = (end: "stealth", fill: black, scale: 0.7)
   draw.set-style(axes: (
     x: (mark: axis-mark, label: (anchor: "south-east", offset: -0.25)),
@@ -145,8 +141,7 @@
   )
 })
 
-// === 4  Average first, or apply f first? ===
-#let figure-3 = canvas(length: 1.85cm, {
+#let jensen-average = canvas(length: 1.85cm, {
   let curve(x) = 0.3 * x * x
   let chord = (1, 4).map(x => (x, curve(x)))
   let (x-mean, mean-f) = vector.lerp(..chord, 0.5)
@@ -171,22 +166,22 @@ Curvature tells us how a function compares with its tangents, chords, and averag
 #card-grid(
   (
     [1  Convex: above a tangent],
-    figure-0,
+    convex-tangent,
     [For $f(x)=x ln x$ ($x>0$), the tangent at $x=1$ is $x-1$. Thus $x ln x >= x-1$, with equality at the contact point.],
   ),
   (
     [2  Concave: below a tangent],
-    figure-1,
+    concave-tangent,
     [Negating $x ln x$ flips its curvature: the concave $-x ln x$ lies below its tangent $1-x$ at $x=1$. A straight line is both convex and concave.],
   ),
   (
     [3  Concave: above a chord],
-    figure-2,
+    concave-chord,
     [Between the two points where the dashed chord meets it, the concave logarithm lies above the chord. Jensen’s inequality extends this from two points to any weighted average.],
   ),
   (
     [4  Average first, or apply f first?],
-    figure-3,
+    jensen-average,
     [For convex $f$, $f(sum_i w_i x_i) <= sum_i w_i f(x_i)$ when $w_i >= 0$ and $sum_i w_i=1$. For concave $f$, reverse the sign.],
   ),
 )

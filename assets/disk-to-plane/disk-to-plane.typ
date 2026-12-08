@@ -4,10 +4,7 @@
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
 #set text(size: 12pt)
 
-#let radius = 1
-#let axis-length = 2.5
-#let arrow-sep = 3.5
-#let x-shift = 8.5
+#let (radius, axis-length, arrow-sep, x-shift) = (1, 2.5, 3.5, 8.5)
 
 #let region-fill = rgb(220, 220, 220).transparentize(60%)
 // Special points w_i, z_i and their leader lines
@@ -96,6 +93,5 @@
     content((rel: offset, to: pos), label, anchor: anchor, name: name + "-label")
   }
   content((rel: (0.2, -0.2), to: "y-axis.end"), $z_4 = +i infinity$, anchor: "west")
-  line("w0-label", "w0", stroke: point-color + 0.5pt)
-  line("z2-label", "z2", stroke: point-color + 0.5pt)
+  for name in ("w0", "z2") { line(name + "-label", name, stroke: point-color + 0.5pt) }
 })

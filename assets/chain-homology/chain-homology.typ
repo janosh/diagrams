@@ -5,36 +5,35 @@
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
 #set text(size: 12pt)
 
-#let dr = 0.1
+#let zero-radius = 0.1
 
 // Nested chain, cycle and boundary groups of one degree, sitting on the zero element.
-#let stack(x, degree) = {
+#let group-stack(x, degree) = {
   let padding = 0.2
   for (name, radius, fill, label) in (
     ("C", 1.5, luma(192), $C_degree$),
     ("Z", 1, luma(160), $Z_degree$),
     ("B", 0.5, luma(128), $B_degree$),
   ) {
-    circle((x, 0), anchor: "south", radius: (radius, radius), fill: fill, name: name)
+    circle((x, 0), anchor: "south", radius: radius, fill: fill, name: name)
     content(name + ".north", label, anchor: "north", padding: padding)
   }
 
-  circle((x, 0), anchor: "center", radius: dr, fill: rgb("#cdd3da"), name: "zero")
+  circle((x, 0), radius: zero-radius, fill: rgb("#cdd3da"), name: "zero")
   content("zero.south", $0$, anchor: "north", padding: padding)
 }
 
 #canvas({
-  let x = 4
+  let spacing = 4
 
-  for (idx, degree) in ($r+1$, $r$, $r-1$).enumerate() { stack(idx * x, degree.body) }
+  for (idx, degree) in ($r+1$, $r$, $r-1$).enumerate() { group-stack(idx * spacing, degree.body) }
 
-  let boundary-labels = ($partial_(r+1)$, $partial_(r)$)
-  for span in range(2) {
-    let offset = span * x
-    let midpoint = offset + 0.5 * x
-    line((offset + dr, 0), (offset + x - dr, 0), stroke: (dash: "dashed"))
+  for (span, label) in ($partial_(r+1)$, $partial_(r)$).enumerate() {
+    let offset = span * spacing
+    let midpoint = offset + 0.5 * spacing
+    line((offset + zero-radius, 0), (offset + spacing - zero-radius, 0), stroke: (dash: "dashed"))
     // Z_(r+1) maps to 0 and C_(r+1) onto B_r.
-    for (start-y, end, end-y) in ((2, x - dr, 0), (3, x, 1)) {
+    for (start-y, end, end-y) in ((2, spacing - zero-radius, 0), (3, spacing, 1)) {
       bezier(
         (offset, start-y),
         (offset + end, end-y),
@@ -43,17 +42,16 @@
         stroke: (dash: "dashed"),
       )
     }
-    let name = "arrow" + str(1 - span)
     line(
       (offset + 1, -0.5),
-      (offset + x - 1, -0.5),
+      (offset + spacing - 1, -0.5),
       mark: (end: "stealth", fill: black),
-      name: name,
+      name: "boundary-map",
     )
-    content(name, boundary-labels.at(span), anchor: "north", padding: 0.1)
+    content("boundary-map", label, anchor: "north", padding: 0.1)
   }
 
-  content((x, -1.5), anchor: "north", align(center)[
+  content((spacing, -1.5), anchor: "north", align(center)[
     $C_r$: $r$-chains, #h(0.5em) $Z_r = ker partial_r$: $r$-cycles \
     $B_r = im partial_(r+1)$: $r$-boundaries, #h(0.5em) $partial_r$: boundary map \
     homology group $H_r = Z_r \/ B_r$

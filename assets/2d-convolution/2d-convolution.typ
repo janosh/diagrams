@@ -1,39 +1,33 @@
 #import "@preview/cetz:0.5.3": canvas, draw
-#import draw: content, line, on-layer, rect
+#import draw: content, line
 
 #set page(width: auto, height: auto, margin: 5pt, fill: none)
 #set text(size: 12pt)
 
 #canvas({
-  let matrix-sep = 1.5
+  // Each matrix is one native `grid` of unit cells (CeTZ's default 1cm), far cheaper than a CeTZ
+  // `rect` + `content` per cell. Origins are top-left corners; corner(origin, row, col) is the
+  // lattice point above-left of cell (row, col).
+  let corner((x, y), row, col) = (x + col, y - row)
+  let label-y = -7.55 // just below the 7-row input
 
-  // Unit cells named "<name>-<row>-<col>"; the input's top-right 3x3 patch is highlighted.
-  let draw-matrix(origin, values, name, highlighted: false) = {
-    for (row_idx, row) in values.enumerate() {
-      for (col_idx, value) in row.enumerate() {
-        let (coord_x, coord_y) = (origin.at(0) + col_idx, origin.at(1) - row_idx)
-        rect(
-          (coord_x, coord_y),
-          (coord_x + 1, coord_y + 1),
-          fill: if highlighted and row_idx < 3 and 3 <= col_idx and col_idx <= 5 {
-            rgb(255, 200, 150)
-          },
-          name: name + "-" + str(row_idx) + "-" + str(col_idx),
-          stroke: .5pt,
-        )
-        content((coord_x + 1 / 2, coord_y + 1 / 2), $#value$)
-      }
-    }
+  let draw-matrix(origin, values, label, fill: none) = {
+    let n-cols = values.first().len()
+    // Per-cell strokes (not grid lines) double-draw shared edges like separate rects would, and
+    // glyph-bounds text edges center digits like CeTZ's `content`.
+    let cells = values.flatten().map(value => box(width: 1cm, height: 1cm, stroke: .5pt, $#value$))
+    content(origin, anchor: "north-west", text(top-edge: "bounds", bottom-edge: "bounds", grid(
+      columns: n-cols,
+      fill: fill,
+      align: center + horizon,
+      ..cells,
+    )))
+    content((origin.at(0) + n-cols / 2, label-y), label)
   }
 
-  let cell-anchor(matrix-name, ii, jj, anchor) = (
-    matrix-name + "-" + str(ii) + "-" + str(jj) + "." + anchor
-  )
-
-  let input-origin = (0, 4)
-  let matrix-label-y = input-origin.at(1) - 6 - 0.55
+  // highlight the input's top-right 3x3 patch
   draw-matrix(
-    input-origin,
+    (0, 0),
     (
       (0, 1, 1, 1, 0, 0, 0),
       (0, 0, 1, 1, 1, 0, 0),
@@ -43,65 +37,45 @@
       (0, 1, 1, 0, 0, 0, 0),
       (1, 1, 0, 0, 0, 0, 0),
     ),
-    "I",
-    highlighted: true,
+    [input image $bold(I)$],
+    fill: (col, row) => if row < 3 and col in (3, 4, 5) { rgb(255, 200, 150) },
   )
-  content((input-origin.at(0) + 7 / 2, matrix-label-y), [input image $bold(I)$])
-  content((rel: (1, 0), to: "I-3-6"), text(size: 18pt)[$*$])
+  content((7.5, -3.5), text(size: 18pt)[$*$])
 
-  let kernel-origin = (input-origin.at(0) + 7 + matrix-sep, input-origin.at(1) - 2)
-  draw-matrix(kernel-origin, ((1, 0, 1), (0, 1, 0), (1, 0, 1)), "K")
-  on-layer(-1, rect(
-    cell-anchor("K", 0, 0, "north-west"),
-    cell-anchor("K", 2, 2, "south-east"),
+  let kernel-origin = (8.5, -2)
+  draw-matrix(
+    kernel-origin,
+    ((1, 0, 1), (0, 1, 0), (1, 0, 1)),
+    [kernel (filter) $bold(K)$],
     fill: rgb("#9ae7e1"),
-    stroke: none,
-  ))
-  content((kernel-origin.at(0) + 3 / 2, matrix-label-y), [kernel (filter) $bold(K)$])
-  content((rel: (1, 0), to: "K-1-2"), text(size: 18pt)[$=$])
+  )
+  content((12, -3.5), text(size: 18pt)[$=$])
 
-  let result-origin = (kernel-origin.at(0) + 3 + matrix-sep, input-origin.at(1) - 1)
+  let result-origin = (13, -1)
+  // shade the output cell the kernel produces
   draw-matrix(
     result-origin,
     ((1, 4, 3, 4, 1), (1, 2, 4, 3, 3), (1, 2, 3, 4, 1), (1, 3, 3, 1, 1), (3, 3, 1, 1, 0)),
-    "R",
+    [feature map $bold(I * K)$],
+    fill: (col, row) => if (row, col) == (0, 3) { rgb(200, 200, 255) },
   )
-  on-layer(-1, rect(
-    cell-anchor("R", 0, 3, "north-west"),
-    cell-anchor("R", 0, 3, "south-east"),
-    fill: rgb(200, 200, 255),
-    stroke: none,
-  ))
-  content((result-origin.at(0) + 5 / 2, matrix-label-y), [feature map $bold(I * K)$])
 
   // dashed guides tie the input patch to the kernel, then the kernel to the cell it produces
-  for (paint, ends) in (
-    (
-      rgb(150, 220, 200),
-      (
-        (("I", 0, 5, "north-east"), ("K", 0, 0, "north-west")),
-        (("I", 2, 5, "south-east"), ("K", 2, 0, "south-west")),
-      ),
-    ),
-    (
-      rgb(150, 150, 220),
-      (
-        (("K", 0, 2, "north-east"), ("R", 0, 3, "north-west")),
-        (("K", 2, 2, "south-east"), ("R", 0, 3, "south-west")),
-      ),
-    ),
+  for (paint, from, to) in (
+    (rgb(150, 220, 200), ((0, 0), 0, 6), (kernel-origin, 0, 0)),
+    (rgb(150, 220, 200), ((0, 0), 3, 6), (kernel-origin, 3, 0)),
+    (rgb(150, 150, 220), (kernel-origin, 0, 3), (result-origin, 0, 3)),
+    (rgb(150, 150, 220), (kernel-origin, 3, 3), (result-origin, 1, 3)),
   ) {
-    for (from, to) in ends {
-      line(cell-anchor(..from), cell-anchor(..to), stroke: (dash: "dashed", paint: paint))
-    }
+    line(corner(..from), corner(..to), stroke: (dash: "dashed", paint: paint))
   }
 
   // Kernel weight multiplying each highlighted input cell.
-  for ii in range(3) {
-    for jj in (3, 4, 5) {
+  for row in range(3) {
+    for col in (3, 4, 5) {
       content(
-        cell-anchor("I", ii, jj, "south-west"),
-        [×#calc.rem(ii + jj, 2)],
+        corner((0, 0), row + 1, col),
+        [×#calc.rem(row + col, 2)],
         anchor: "south-west",
         padding: 1pt,
       )

@@ -5,10 +5,8 @@
 #set text(size: 14pt)
 
 #canvas({
-  let rung-sep = 2.2 // Vertical separation between rungs
-  let width = 12.4 // Width of each rung
-  let height = 1.5 // Height of each rung
-  let circle-r = 0.8 // Radius of symbol circles
+  // rung pitch, rung size and radius of the ingredient-symbol circles
+  let (rung-sep, width, height, radius) = (2.2, 12.4, 1.5, 0.8)
   let rung-stroke = rgb("888") + 0.4pt
 
   // Each rung: fill, name and example functionals, ingredient symbol, ingredient name
@@ -45,9 +43,9 @@
     rect((-width / 2, y), (width / 2, y + height), fill: color, stroke: rung-stroke, name: "rung")
     let symbol-center = (rel: (1.15, 0), to: "rung.west") // Keep the symbols near the left edge
     // Left-align text next to the symbol circle
-    content((rel: (circle-r + 0.2, 0), to: symbol-center), align(horizon, label), anchor: "west")
+    content((rel: (radius + 0.2, 0), to: symbol-center), align(horizon, label), anchor: "west")
     if symbol != none {
-      circle(symbol-center, radius: circle-r, fill: color, stroke: rung-stroke)
+      circle(symbol-center, radius: radius, fill: color, stroke: rung-stroke)
       content(symbol-center, align(center, symbol))
     }
     if ingredient != none {

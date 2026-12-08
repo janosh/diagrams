@@ -6,8 +6,7 @@
 
 #canvas({
   let arrow-style = (mark: (end: "stealth", fill: black, offset: 4pt), stroke: 0.8pt)
-  let node-height = 1.6
-  let node-width = 1.2
+  let (node-height, node-width) = (1.6, 1.2)
   let (potential, orbital) = (rgb("#ffb3b3"), rgb("#cdd3da"))
 
   // Kohn-Sham equation laid out left to right. Each item sits `offset` node widths right of

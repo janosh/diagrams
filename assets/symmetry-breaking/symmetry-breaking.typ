@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw, matrix
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, matrix, util
 #import draw: circle, content, line, on-layer, rotate, scale, set-style, set-transform, translate
 #let label-size = 12pt
 #let paragraph-size = 14pt
@@ -72,32 +72,30 @@
   // Surface mesh painted from the outer ring inward; the innermost ring degenerates into
   // triangles at the apex, drawn once more to keep the apex outlines crisp.
   let (radius-max, radius-steps, angle-steps) = (1.25, 24, 84)
-  let radius-step = radius-max / radius-steps
-  let angle-step = 360.0 / angle-steps
-  set-style(stroke: rgb("#1a1a1a") + 0.22pt, fill: rgb("#cdd3da"))
-  for radius-idx in range(radius-steps).rev() {
-    let radius-inner = radius-idx * radius-step
-    for angle-idx in range(angle-steps) {
-      let theta-left = angle-idx * angle-step
-      line(
-        surface-point(radius-inner, theta-left),
-        surface-point(radius-inner, theta-left + angle-step),
-        surface-point(radius-inner + radius-step, theta-left + angle-step),
-        surface-point(radius-inner + radius-step, theta-left),
-        close: true,
-      )
+  let (radius-step, angle-step) = (radius-max / radius-steps, 360.0 / angle-steps)
+  let row = angle-steps + 1
+  let (points, quads) = ((), ())
+  for radius-idx in range(radius-steps + 1) {
+    points += range(row).map(idx => surface-point(radius-idx * radius-step, idx * angle-step))
+  }
+  for inner in range(radius-steps).rev().map(idx => idx * row) {
+    quads += range(inner, inner + angle-steps).map(idx => (idx, idx + 1, idx + row + 1, idx + row))
+  }
+  quads += range(row, row + angle-steps).map(idx => (0, idx, idx + 1))
+  let (surface-stroke, surface-fill) = (rgb("#1a1a1a") + 0.22pt, rgb("#cdd3da"))
+  // One CeTZ content drawable of native polygons: a CeTZ `line` per cell compiles ~5x slower.
+  let surface = ctx => {
+    let pts = util.apply-transform(ctx.transform, ..points)
+    let (xs, ys, _) = array.zip(..pts)
+    let (x-lo, x-hi, y-lo, y-hi) = (calc.min(..xs), calc.max(..xs), calc.min(..ys), calc.max(..ys))
+    let (mid-x, mid-y) = ((x-lo + x-hi) / 2, (y-lo + y-hi) / 2)
+    let pts = pts.map(((x, y, _)) => ((x - mid-x) * ctx.length, (mid-y - y) * ctx.length))
+    let body = for corners in quads {
+      place(polygon(fill: surface-fill, stroke: surface-stroke, ..corners.map(array.at.with(pts))))
     }
+    (ctx: ctx, drawables: drawable.content((mid-x, mid-y, 0), x-hi - x-lo, y-hi - y-lo, (), body))
   }
-  let apex-point = surface-point(0.0, 0.0)
-  for angle-idx in range(angle-steps) {
-    let theta-left = angle-idx * angle-step
-    line(
-      apex-point,
-      surface-point(radius-step, theta-left),
-      surface-point(radius-step, theta-left + angle-step),
-      close: true,
-    )
-  }
+  (surface,)
 
   // Axis lines centered at the origin.
   on-layer(-2, {
@@ -119,7 +117,7 @@
   })
 
   // Symmetric (unstable) state at the apex and one selected minimum on the ring.
-  circle(apex-point, radius: 0.09, fill: rgb("#00008b"), stroke: none)
+  circle(surface-point(0.0, 0.0), radius: 0.09, fill: rgb("#00008b"), stroke: none)
   circle(surface-point(1.0, 30.0), radius: 0.09, fill: rgb("#8b0000"), stroke: none)
 
   // Double downhill arrow sampling the surface profile at fixed bearings, lifted clear of the mesh.
@@ -154,10 +152,10 @@
 // === 2  Radial and angular directions ===
 #let figure-1 = canvas(length: 1.63cm, {
   let (radius, radial-color, angular-color) = (2, rgb("#9c4508"), rgb("#005aa8"))
-  draw.circle((0, 0), radius: radius, stroke: rgb("#008580") + 2pt)
-  draw.circle((0, 0), radius: .07, fill: gray)
-  draw.circle((radius, 0), radius: .12, fill: radial-color)
-  draw.line((radius, 0), (radius + 1.1, 0), stroke: radial-color + 1.5pt, mark: (
+  circle((0, 0), radius: radius, stroke: rgb("#008580") + 2pt)
+  circle((0, 0), radius: .07, fill: gray)
+  circle((radius, 0), radius: .12, fill: radial-color)
+  line((radius, 0), (radius + 1.1, 0), stroke: radial-color + 1.5pt, mark: (
     end: "stealth",
     fill: radial-color,
   ))
@@ -170,18 +168,18 @@
     stroke: angular-color + 1.5pt,
     mark: (end: "stealth", fill: angular-color),
   )
-  draw.content(
+  content(
     (radius + .15, -.15),
     text(fill: radial-color)[radial: uphill \ massive Higgs mode],
     anchor: "north-west",
   )
-  draw.content(
+  content(
     (1.2, 2.15),
     text(fill: angular-color)[angular: along the valley \ massless Goldstone mode],
     anchor: "south",
   )
-  draw.content((0, -.15), [$phi = 0$: unstable peak], anchor: "north")
-  draw.content((0, -radius - .35), [$V=0$ on the ring])
+  content((0, -.15), [$phi = 0$: unstable peak], anchor: "north")
+  content((0, -radius - .35), [$V=0$ on the ring])
 })
 
 A symmetric energy landscape can have an entire family of equally good minima. Choosing one ground state need not preserve the symmetry of the equations.

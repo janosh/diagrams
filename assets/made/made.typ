@@ -1,9 +1,6 @@
 #import "@preview/cetz:0.5.3": canvas, draw
 #import draw: circle, content, grid, line, rect
 
-// Outline weight of network units.
-#let node-stroke = 0.8pt
-
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
 #set text(size: 12pt)
 
@@ -21,13 +18,14 @@
   let arrow-style = (mark: (end: "stealth", fill: black, scale: 0.5, offset: 1pt), stroke: .5pt)
   let (layer-gap, node-gap) = (2, 1.3)
   let (fcnn-x, mask-x, made-x) = (-5, 0, 5)
+  let node-name(net, layer-idx, idx) = net + str(layer-idx) + "-" + str(idx)
 
   // === Autoencoder (left) and MADE (right): same units, MADE drops masked connections ===
   for (net, x-offset, masked) in (("fcnn", fcnn-x, false), ("made", made-x, true)) {
     for (layer-idx, layer) in degrees.enumerate() {
       for (idx, degree) in layer.enumerate() {
         let pos = (x-offset + (idx - (layer.len() - 1) / 2) * node-gap, layer-idx * layer-gap)
-        circle(pos, radius: 0.3, name: net + str(layer-idx) + "-" + str(idx), stroke: node-stroke)
+        circle(pos, radius: 0.3, name: node-name(net, layer-idx, idx), stroke: 0.8pt)
         if masked { content(pos, str(degree)) }
       }
     }
@@ -36,8 +34,8 @@
         for (to-idx, to-degree) in degrees.at(layer-idx + 1).enumerate() {
           if not masked or connected(layer-idx, from-degree, to-degree) {
             line(
-              net + str(layer-idx) + "-" + str(from-idx),
-              net + str(layer-idx + 1) + "-" + str(to-idx),
+              node-name(net, layer-idx, from-idx),
+              node-name(net, layer-idx + 1, to-idx),
               ..arrow-style,
             )
           }
@@ -81,9 +79,9 @@
 
   // === Labels ===
   for idx in range(3) {
-    content((rel: (0, -0.6), to: "fcnn0-" + str(idx)), $x_#(idx + 1)$)
-    content((rel: (0, 0.6), to: "fcnn3-" + str(idx)), $hat(x)_#(idx + 1)$)
-    content((rel: (0, -0.6), to: "made0-" + str(idx)), $x_#(idx + 1)$)
+    content((rel: (0, -0.6), to: node-name("fcnn", 0, idx)), $x_#(idx + 1)$)
+    content((rel: (0, 0.6), to: node-name("fcnn", 3, idx)), $hat(x)_#(idx + 1)$)
+    content((rel: (0, -0.6), to: node-name("made", 0, idx)), $x_#(idx + 1)$)
   }
   content((rel: (-.35, 0.6), to: "made3-0"), $p(x_1|x_2,x_3)$)
   content((rel: (0, 0.6), to: "made3-1"), $p(x_2)$)

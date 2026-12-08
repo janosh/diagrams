@@ -165,19 +165,10 @@
   })
 }
 
-// Crop limits are (x_min, y_min, x_max, y_max) in cm from the axes' origin.
-// Pass crop: none to show the full sphere.
-#let volume_element(crop: (-2.75, -1.45, 5.4, 5.2)) = {
-  set text(size: 12pt)
-  box(clip: crop != none, canvas({
-    if crop == none {
-      geometry
-    } else {
-      let (x_min, y_min, x_max, y_max) = crop
-      hide(rect((x_min, y_min), (x_max, y_max)), bounds: true)
-      floating(geometry)
-    }
-  }))
-}
-
-#volume_element()
+// Crop limits (x_min, y_min, x_max, y_max) in cm from the axes' origin.
+#let (x_min, y_min, x_max, y_max) = (-2.75, -1.45, 5.4, 5.2)
+#set text(size: 12pt)
+#box(clip: true, canvas({
+  hide(rect((x_min, y_min), (x_max, y_max)), bounds: true)
+  floating(geometry)
+}))

@@ -8,20 +8,7 @@
 #{
   let KAPPA = 1.4
 
-  /// Find the maximum of a function in a given interval.
-  let golden-section-search(f, a, b, tolerance: 1e-7) = {
-    let phi-inv = (calc.sqrt(5) - 1) / 2
-    while b - a > tolerance {
-      let c = b - (b - a) * phi-inv
-      let d = a + (b - a) * phi-inv
-      if f(c) > f(d) { b = d } else { a = c }
-    }
-    (b + a) / 2
-  }
-
-  /// Convert radians to degrees.
   let deg(x) = x * 180 / calc.pi
-  /// Convert degrees to radians.
   let rad(x) = x * calc.pi / 180
 
   /// Calculate the deflection angle for a given shock angle.
@@ -46,8 +33,13 @@
     normal-mach-shock(mach_number * calc.sin(beta)) / calc.sin(beta - theta)
   )
 
-  /// Shock angle that maximizes deflection for Mach $M$.
-  let max-shock-angle(M) = golden-section-search(b => shock-polar(M, b), 0, rad(90))
+  /// Shock angle that maximizes deflection for Mach $M$ (closed form).
+  let max-shock-angle(M) = {
+    let inv-m2 = 1 / (M * M) // stays finite for M = infinity
+    let k1 = KAPPA + 1
+    let root = calc.sqrt(k1 * (k1 / 16 + (KAPPA - 1) / 2 * inv-m2 + inv-m2 * inv-m2))
+    calc.asin(calc.sqrt((k1 / 4 - inv-m2 + root) / KAPPA)).rad()
+  }
 
   /// Densify samples near $theta = 0$ by subdividing the first interval 10-fold.
   let densify-near-zero(max-angle) = (
@@ -79,67 +71,42 @@
   // float.inf doesn't produce the correct result.
   let infinity = 1e100
   let mach-numbers = (
-    (
-      1.05,
-      1.1,
-      1.15,
-      1.2,
-      1.25,
-      1.3,
-      1.35,
-      1.4,
-      1.45,
-      1.5,
-      1.6,
-      1.7,
-      1.8,
-      1.9,
-      2,
-      2.1,
-      2.2,
-      2.3,
-      2.4,
-      2.5,
-    )
-      + (2.6, 2.8, 3, 3.2, 3.4, 3.5, 3.6, 3.8, 4, 4.5, 5, 6, 8, 10, 15, 20, infinity)
+    (1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1)
+      + (2.2, 2.3, 2.4, 2.5, 2.6, 2.8, 3, 3.2, 3.4, 3.5, 3.6, 3.8, 4, 4.5, 5, 6, 8, 10)
+      + (15, 20, infinity)
   )
   let highlighted-mach-numbers = (1.5, 2, 2.5, 3, 3.5, 4, 5, 10)
 
-  // Generate shock angle plots for all Mach numbers
-  let shock-angle-plots = (
-    mach-numbers
-      .map(M => {
-        let deflection-angles = shock-angles.map(b => shock-polar(M, rad(b)).deg())
-        // the weak branch runs up to the maximum deflection, the strong branch beyond it
-        let max-deflection-idx = deflection-angles.position(t => t == calc.max(..deflection-angles))
-        let thickness = if M in highlighted-mach-numbers { 1.2pt } else { 0.5pt }
-
-        (
-          // weak solution
-          lq.plot(
-            deflection-angles.slice(0, max-deflection-idx + 1),
-            shock-angles.slice(0, max-deflection-idx + 1),
-            color: black,
-            stroke: (thickness: thickness),
-            mark: none,
-          ),
-          // strong solution
-          lq.plot(
-            deflection-angles.slice(max-deflection-idx),
-            shock-angles.slice(max-deflection-idx),
-            color: black,
-            stroke: (thickness: thickness, dash: "dashed"),
-            mark: none,
-          ),
-        )
-      })
-      .flatten()
+  let (width, height, xlim, ylim) = (24cm, 26cm, (0, 46), (0, 90))
+  // The polars have ~9k points, where lilaq's per-point cost would dominate compile time, so
+  // they're drawn as native curves on a box covering the data area.
+  let ((x-min, x-max), (y-min, y-max)) = (xlim, ylim)
+  let (x-span, y-span) = (x-max - x-min, y-max - y-min)
+  let to-data-area((x, y)) = ((x - x-min) / x-span * width, (1 - (y - y-min) / y-span) * height)
+  let polar-curves = for M in mach-numbers {
+    let deflection-angles = shock-angles.map(b => shock-polar(M, rad(b)).deg())
+    let max-deflection = calc.max(..deflection-angles)
+    let tip = deflection-angles.position(t => t == max-deflection)
+    let points = deflection-angles.zip(shock-angles).map(to-data-area)
+    let thickness = if M in highlighted-mach-numbers { 1.2pt } else { 0.5pt }
+    // weak solution up to the maximum deflection, dashed strong solution beyond it
+    for (dash, branch) in (("solid", points.slice(0, tip + 1)), ("dashed", points.slice(tip))) {
+      let components = (curve.move(branch.first()),) + branch.slice(1).map(curve.line)
+      place(curve(stroke: (thickness: thickness, dash: dash), ..components))
+    }
+  }
+  let shock-angle-plot = lq.place(
+    xlim.at(0),
+    ylim.at(1),
+    align: top + left,
+    clip: true,
+    z-index: 2,
+    box(width: width, height: height, polar-curves),
   )
 
   // Calculate maximum deflection angle for M = infinity
   let max-deflection-angle = shock-polar(infinity, max-shock-angle(infinity)).rad()
 
-  // Helper function to find Mach number for given deflection angle
   let find-mach-for-deflection(deflection-angle) = {
     let M = secant(
       M => shock-polar(M, max-shock-angle(M)).rad() - deflection-angle,
@@ -156,14 +123,12 @@
   // Maximum-deflection line separating weak and strong solutions
   let solution-border-plot = polar-curve-plot(boundary-machs.map(M => (M, max-shock-angle(M))))
 
-  // Generate Mach 1 line data
   let mach-1-data = boundary-machs.map(M => (
     M,
     secant(shock-angle => mach-1-residual(M, shock-angle), rad(60), rad(70), tolerance: 1e-6),
   ))
   let mach-1-plot = polar-curve-plot(mach-1-data, stroke: (dash: "dash-dotted"))
 
-  let label-text-size = 12pt
   let custom-label-placements = (
     "1.45": (coordinates: (9.95, 69.6), line: ((10.85, 69.55), 67.6)),
     "3.4": (coordinates: (34, 68), line: ((34.7, 67.9), 67)),
@@ -179,16 +144,15 @@
     let highlighted = M in highlighted-mach-numbers
     let custom = custom-label-placements.at(str(M), default: none)
     let ((x, y), pad-x, pad-y) = if custom == none {
-      // only the un-nudged labels need the (expensive) maximum-deflection search
       let tip = max-shock-angle(M)
       ((shock-polar(M, tip).deg(), deg(tip)), 0.07em, 0.3em)
     } else {
       (custom.coordinates, 0em, 0em)
     }
 
-    let label = if M == infinity { $#sym.infinity$ } else { [#M] }
-    if highlighted { label = strong(label) }
-    let body = pad(x: pad-x, y: pad-y, text(size: label-text-size)[$#label$])
+    let mach = if M == infinity { $#sym.infinity$ } else { [#M] }
+    if highlighted { mach = strong(mach) }
+    let body = pad(x: pad-x, y: pad-y, $#mach$)
     let labels = (
       lq.place(x, y, align: if highlighted { top + left } else { bottom + left }, body),
     )
@@ -214,16 +178,14 @@
       shock-polar(M, rad(shock-angle)).deg(),
       shock-angle,
       align: top + right,
-      pad(0.2em, text(size: label-text-size)[$hat(M) = 1$]),
+      pad(0.2em, $hat(M) = 1$),
     )
   }
 
   let label-plots = mach-numbers.map(mach-label).flatten() + (mach-1-label,)
 
-  // Geometry drawing
   let geometry-drawing = cetz.canvas(
     length: 3cm,
-    background: none,
     stroke: (thickness: 0.5pt, paint: black),
     padding: 0.2cm,
     {
@@ -240,7 +202,7 @@
       )
 
       // angles
-      for (angle, radius, label, label_radius) in (
+      for (angle, radius, greek, greek-radius) in (
         (beta, 0.45, $#sym.beta$, 80%),
         (theta, 0.54, $#sym.theta$, 120%),
       ) {
@@ -249,8 +211,8 @@
           (1, 0),
           (1, calc.tan(angle)),
           radius: radius,
-          label: label,
-          label-radius: label_radius,
+          label: greek,
+          label-radius: greek-radius,
           mark: (end: "stealth", scale: 0.5),
         )
       }
@@ -285,7 +247,7 @@
 
       content(
         ("shock-line.start", 65%, "shock-line.end"),
-        text(size: 12pt)[shock],
+        [shock],
         angle: "shock-line.end",
         anchor: "south",
       )
@@ -294,27 +256,16 @@
 
   let drawing-plot = lq.place(80%, 88%, geometry-drawing)
 
-  // Legend
   let legend-plots = (
-    lq.plot((), (), color: black, mark: none, label: "weak solution"),
-    lq.plot((), (), color: black, stroke: (dash: "dashed"), mark: none, label: "strong solution"),
-    lq.plot(
-      (),
-      (),
-      color: black,
-      stroke: (dash: "dash-dotted"),
-      mark: none,
-      label: [sonic downstream flow $hat(M) = 1$],
-    ),
-    lq.plot((), (), stroke: none, mark: none, label: [curve labels: upstream Mach number $M$]),
-    lq.plot((), (), stroke: none, mark: none, label: [curve tips: maximum deflection]),
-  )
+    (color: black, label: "weak solution"),
+    (color: black, stroke: (dash: "dashed"), label: "strong solution"),
+    (color: black, stroke: (dash: "dash-dotted"), label: [sonic downstream flow $hat(M) = 1$]),
+    (stroke: none, label: [curve labels: upstream Mach number $M$]),
+    (stroke: none, label: [curve tips: maximum deflection]),
+  ).map(args => lq.plot((), (), mark: none, ..args))
 
   let plots = (
-    shock-angle-plots
-      + (solution-border-plot, mach-1-plot, drawing-plot)
-      + legend-plots
-      + label-plots
+    (shock-angle-plot, solution-border-plot, mach-1-plot, drawing-plot) + legend-plots + label-plots
   )
 
   set page(width: auto, height: auto, margin: 1cm, fill: none)
@@ -325,10 +276,10 @@
   let dof = calc.round(2 / (KAPPA - 1), digits: 3)
 
   lq.diagram(
-    width: 24cm,
-    height: 26cm,
-    xlim: (0, 46),
-    ylim: (0, 90),
+    width: width,
+    height: height,
+    xlim: xlim,
+    ylim: ylim,
     xaxis: axis,
     yaxis: axis,
     // the five-row legend sits in the empty region right of the curves, above the inset

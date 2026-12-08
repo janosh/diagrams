@@ -6,15 +6,15 @@
 
 // Acetamide connectivity. Positions are an illustrative sketch, not optimized geometry.
 #let atoms = (
-  (element: "C", charge: 6, pos: (0, 0)),
-  (element: "C", charge: 6, pos: (0, -1.5)),
-  (element: "N", charge: 7, pos: (-0.5, 1.5)),
-  (element: "O", charge: 8, pos: (1.8, 0.5)),
-  (element: "H", charge: 1, pos: (1.5, -2.5)),
-  (element: "H", charge: 1, pos: (0, -3)),
-  (element: "H", charge: 1, pos: (-1.5, -2.5)),
-  (element: "H", charge: 1, pos: (-2, 0.75)),
-  (element: "H", charge: 1, pos: (1, 2)),
+  ("C", (0, 0)),
+  ("C", (0, -1.5)),
+  ("N", (-0.5, 1.5)),
+  ("O", (1.8, 0.5)),
+  ("H", (1.5, -2.5)),
+  ("H", (0, -3)),
+  ("H", (-1.5, -2.5)),
+  ("H", (-2, 0.75)),
+  ("H", (1, 2)),
 )
 // (left atom index, right atom index, bond order)
 #let bonds = (
@@ -29,16 +29,17 @@
 )
 // Colors encode a Coulomb matrix computed from the same schematic coordinates.
 // A real descriptor uses physical 3D positions and consistent length units.
+#let charge = (H: 1, C: 6, N: 7, O: 8)
 #let matrix = (
   atoms
     .enumerate()
-    .map(((row_idx, left)) => atoms
+    .map(((row_idx, (left, left_pos))) => atoms
       .enumerate()
-      .map(((col_idx, right)) => {
+      .map(((col_idx, (right, right_pos))) => {
         if row_idx == col_idx {
-          0.5 * calc.pow(left.charge, 2.4)
+          0.5 * calc.pow(charge.at(left), 2.4)
         } else {
-          left.charge * right.charge / vector.dist(left.pos, right.pos)
+          charge.at(left) * charge.at(right) / vector.dist(left_pos, right_pos)
         }
       }))
 )
@@ -50,8 +51,8 @@
 
   // Draw bonds first so atom spheres conceal the endpoints.
   for (left_idx, right_idx, order) in bonds {
-    let left = molecule_pos(atoms.at(left_idx).pos)
-    let right = molecule_pos(atoms.at(right_idx).pos)
+    let left = molecule_pos(atoms.at(left_idx).last())
+    let right = molecule_pos(atoms.at(right_idx).last())
     let (delta_x, delta_y) = vector.sub(right, left)
     let length = vector.dist(left, right)
     let normal = (-delta_y / length, delta_x / length)
@@ -60,15 +61,15 @@
       line(vector.add(left, offset), vector.add(right, offset), stroke: rgb("#888") + 2pt)
     }
   }
-  for atom in atoms {
-    let color = palette.at(atom.element)
-    let pos = molecule_pos(atom.pos)
+  for (element, atom_pos) in atoms {
+    let color = palette.at(element)
+    let pos = molecule_pos(atom_pos)
     // Flat discs with a darker rim: a lit-sphere highlight would invert into a dark pit under
     // the site's dark-mode filter.
-    let radius = if atom.element == "H" { 0.3 } else { 0.44 }
+    let radius = if element == "H" { 0.3 } else { 0.44 }
     circle(pos, radius: radius, fill: color, stroke: color.darken(35%) + 0.8pt)
-    let label_color = if atom.element == "C" { white } else { black }
-    content(pos, text(fill: label_color, weight: "bold", atom.element))
+    let label_color = if element == "C" { white } else { black }
+    content(pos, text(fill: label_color, weight: "bold", element))
   }
   caption(0, [Molecular structure])
 

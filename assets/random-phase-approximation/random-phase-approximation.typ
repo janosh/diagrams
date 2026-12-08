@@ -19,11 +19,9 @@
   origin.at(1) + (y - y0) / (y1 - y0) * height,
 )
 #let axes(to-canvas, (x0, x1), (y0, y1), x-label, y-label, y-axis-x: 0) = {
-  line(to-canvas((x0, 0)), to-canvas((x1, 0)), stroke: muted + 1pt, mark: tip(muted, 0.7))
-  line(to-canvas((y-axis-x, y0)), to-canvas((y-axis-x, y1)), stroke: muted + 1pt, mark: tip(
-    muted,
-    0.7,
-  ))
+  let style = (stroke: muted + 1pt, mark: tip(muted, 0.7))
+  line(to-canvas((x0, 0)), to-canvas((x1, 0)), ..style)
+  line(to-canvas((y-axis-x, y0)), to-canvas((y-axis-x, y1)), ..style)
   content(to-canvas((x1, 0)), x-label, anchor: "north-east", padding: (top: 6pt))
   content(to-canvas((y-axis-x, y1)), y-label, anchor: "north-west", padding: (left: 6pt))
 }
@@ -74,11 +72,11 @@
 }
 // v chi_0 v chi_0 ... v with n bubbles, starting at x0 and chain-len(n) long
 #let (chain-leg, chain-bubble) = (1, 1.5)
-#let chain-len(n, leg: chain-leg, bw: chain-bubble) = (n + 1) * leg + n * bw
-#let chain(x0, y, n, leg: chain-leg, bw: chain-bubble, ry: 0.55) = for idx in range(n + 1) {
-  let x = x0 + idx * (leg + bw)
-  coulomb((x, y), (x + leg, y))
-  if idx < n { bubble((x + leg + bw / 2, y), bw / 2, ry) }
+#let chain-len(n) = (n + 1) * chain-leg + n * chain-bubble
+#let chain(x0, y, n) = for idx in range(n + 1) {
+  let x = x0 + idx * (chain-leg + chain-bubble)
+  coulomb((x, y), (x + chain-leg, y))
+  if idx < n { bubble((x + chain-leg + chain-bubble / 2, y), chain-bubble / 2, 0.55) }
 }
 
 // === Panel 1: phases of N electrons ===
@@ -107,7 +105,7 @@
   q-damp,
 )))
 
-#canvas(length: 1cm, {
+#canvas({
   // === 1: random phases ===
   panel((0, 0), (12.4, -9.3), [1 #h(0.3em) Why "random phase"?])
   let intro = [A density wave $rho_bold(q) = sum_j e^(-i bold(q) dot bold(r)_j)$ is driven by products $rho_(bold(q) - bold(q)') rho_(bold(q)')$. Add up the phases of $N$ electrons:]
@@ -180,8 +178,10 @@
     padding: 4pt,
   )
   let (cx, cy) = (25.6, -3.3)
-  coulomb((cx - 3.6, cy), (cx - 1.7, cy))
-  coulomb((cx + 1.7, cy), (cx + 3.6, cy))
+  for sign in (-1, 1) {
+    coulomb((cx + sign * 3.6, cy), (cx + sign * 1.7, cy))
+    content((cx + sign * 2.95, cy + 0.2), small(fill: c-v)[Coulomb $v$], anchor: "south")
+  }
   bubble((cx, cy), 1.7, 1.05)
   content((cx, cy), text(fill: c-chi, 18pt)[$chi_0$])
   content(
@@ -191,8 +191,6 @@
     padding: 4pt,
   )
   content((cx, cy - 1.05), small(fill: c-el)[hole $bold(k)$], anchor: "north", padding: 4pt)
-  content((cx - 2.95, cy + 0.2), small(fill: c-v)[Coulomb $v$], anchor: "south")
-  content((cx + 2.95, cy + 0.2), small(fill: c-v)[Coulomb $v$], anchor: "south")
   let lindhard = $chi_0(bold(q), omega) = 2 / V sum_bold(k) (f_bold(k) - f_(bold(k) + bold(q))) / (omega + epsilon_bold(k) - epsilon_(bold(k) + bold(q)) + i eta)$
   content((cx, -6.1), text(fill: c-chi, 15pt, lindhard))
   let pauli = [One electron-hole pair, created and destroyed by the field. $f$ are occupations, so only pairs that cross the Fermi level $E_F$ contribute. Poles sit at the pair energies $epsilon_(bold(k) + bold(q)) - epsilon_bold(k)$. In diagrams $chi_0 = -i G G$.]

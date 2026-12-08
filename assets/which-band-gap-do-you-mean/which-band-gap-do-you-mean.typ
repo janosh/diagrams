@@ -11,7 +11,6 @@
 #set page(width: auto, height: auto, margin: 0pt, fill: none)
 #set text(font: "Avenir Next", size: 18pt, fill: rgb("#19304E"))
 #set par(leading: 0.55em)
-#set math.equation(numbering: none)
 
 #let ink = rgb("#19304E")
 #let muted = rgb("#344257")
@@ -25,17 +24,12 @@
     (left, -top),
     block(width: width * 1pt, text(size: size, fill: color, weight: weight, aligned)),
     anchor: "north-west",
-    padding: 0pt,
   )
 }
-#let symbol(center_x, center_y, body, size: 22pt, color: ink) = {
-  content(
-    (center_x, -center_y),
-    text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body),
-    anchor: "center",
-    padding: 0pt,
-  )
-}
+#let symbol(center_x, center_y, body, size: 22pt, color: ink) = content(
+  (center_x, -center_y),
+  text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body),
+)
 #let panel(left, top, width, height, fill) = {
   rect((left, -top), (left + width, -top - height), radius: 12, fill: fill, stroke: none)
 }

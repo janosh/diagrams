@@ -15,9 +15,8 @@
     focal-radius: 10%,
     center: (30%, 25%),
   ))
-  let text-color = if element in ("C", "N") { white } else { black }
   content(pos, text(
-    fill: text-color,
+    fill: if element in ("C", "N") { white } else { black },
     weight: "bold",
     size: if radius < 0.4 { 12pt } else { 14pt },
     element,

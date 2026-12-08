@@ -1,6 +1,5 @@
 #import "@preview/cetz:0.5.3": canvas, draw
-#import "@preview/cetz-plot:0.1.4": plot
-#import draw: circle, content, group, line, set-origin, translate
+#import draw: circle, content, group, line, set-origin
 
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
 #set text(size: 12pt)
@@ -30,15 +29,19 @@
   let gaussian(pos, offset) = {
     let (width, height) = (0.6, 0.25)
     let variance = 0.3 + calc.abs(offset) * 0.1
+    let xs = range(50).map(idx => -1 + idx / 49 * 2)
+    let ys = xs.map(x => calc.exp(-5 * calc.pow(x - offset * 0.15, 2) / variance))
+    // stretched to fill the glyph box, centered on pos
+    let (y-min, y-max) = (calc.min(..ys), calc.max(..ys))
+    let pts = xs
+      .zip(ys)
+      .map(((x, y)) => (
+        x * width / 2,
+        ((y - y-min) / (y-max - y-min) - 0.5) * height,
+      ))
     group({
       set-origin(pos)
-      translate((-width / 2, -height / 2))
-      plot.plot(size: (width, height), axis-style: none, plot.add(
-        style: (stroke: orange + 1pt, fill: orange.lighten(80%)),
-        domain: (-1, 1),
-        samples: 50,
-        x => calc.exp(-5 * calc.pow(x - offset * 0.15, 2) / variance),
-      ))
+      line(..pts, stroke: orange + 1pt)
     })
   }
 

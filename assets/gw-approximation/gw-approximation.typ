@@ -21,11 +21,9 @@
   origin.at(1) + (y - y0) / (y1 - y0) * height,
 )
 #let axes(to-canvas, (x0, x1), (y0, y1), x-label, y-label, y-axis-x: 0) = {
-  line(to-canvas((x0, 0)), to-canvas((x1, 0)), stroke: muted + 1pt, mark: tip(muted, 0.7))
-  line(to-canvas((y-axis-x, y0)), to-canvas((y-axis-x, y1)), stroke: muted + 1pt, mark: tip(
-    muted,
-    0.7,
-  ))
+  let style = (stroke: muted + 1pt, mark: tip(muted, 0.7))
+  line(to-canvas((x0, 0)), to-canvas((x1, 0)), ..style)
+  line(to-canvas((y-axis-x, y0)), to-canvas((y-axis-x, y1)), ..style)
   content(to-canvas((x1, 0)), x-label, anchor: "north-east", padding: (top: 6pt))
   content(to-canvas((y-axis-x, y1)), y-label, anchor: "north-west", padding: (left: 6pt))
 }
@@ -63,9 +61,9 @@
 #let screened(curve, waves) = for offset in (-0.05, 0.05) {
   wavy(curve, waves: waves, offset: offset, color: c-w, width: 1.3pt)
 }
-// arrowhead tip at fraction tip-at of the curve
-#let fermion(curve, color: c-el, width: 1.6pt, tip-at: 0.56, head-scale: 0.75) = {
-  let pts(from, to) = range(31).map(idx => curve(from + (to - from) * idx / 30))
+// arrowhead tip at fraction tip-at of the curve; straight lines need only their end points
+#let fermion(curve, color: c-el, width: 1.6pt, tip-at: 0.56, head-scale: 0.75, segments: 30) = {
+  let pts(from, to) = range(segments + 1).map(idx => curve(from + (to - from) * idx / segments))
   line(..pts(0, tip-at), stroke: color + width, mark: tip(color, head-scale))
   line(..pts(tip-at - 0.06, 1), stroke: color + width)
 }
@@ -77,14 +75,14 @@
 }
 // Electron line through interaction vertices at xa and xb, with external legs of length leg
 #let sigma-line(xa, xb, y, leg: 0.3) = {
-  fermion(straight((xa, y), (xb, y)))
+  fermion(straight((xa, y), (xb, y)), segments: 1)
   // center each leg's head on the stretch the vertex dot leaves free, shrunk to fit short legs,
   // else the outgoing head hides under the dot. A head is about 0.36 long per unit scale.
   let (dot-r, head-scale) = (0.08, calc.min(0.75, (leg - 0.12) / 0.36))
   let head = 0.36 * head-scale
   for (from, to, free-start) in ((xa - leg, xa, 0), (xb, xb + leg, dot-r)) {
     let tip-at = (free-start + (leg - dot-r + head) / 2) / leg
-    fermion(straight((from, y), (to, y)), tip-at: tip-at, head-scale: head-scale)
+    fermion(straight((from, y), (to, y)), tip-at: tip-at, head-scale: head-scale, segments: 1)
   }
   for x in (xa, xb) { vertex((x, y)) }
 }

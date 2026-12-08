@@ -4,26 +4,23 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card(title, body, caption) = grid(
-  columns: (100%,),
-  block(
-    width: 100%,
-    inset: 12pt,
-    radius: 8pt,
-    fill: rgb("#cdd3da"),
-    breakable: false,
-  )[
-    #text(size: heading-size, weight: "bold", title)
-    #v(8pt)
-    // Measure unconstrained artwork before scaling, including content wider than its card.
-    #layout(size => {
-      let artwork = text(size: label-size, body)
-      std.scale(size.width / measure(artwork).width * 100%, reflow: true, artwork)
-    })
-    #v(7pt)
-    #text(size: paragraph-size, caption)
-  ],
-)
+#let card(title, body, caption) = block(
+  width: 100%,
+  inset: 12pt,
+  radius: 8pt,
+  fill: rgb("#cdd3da"),
+  breakable: false,
+)[
+  #text(size: heading-size, weight: "bold", title)
+  #v(8pt)
+  // Measure unconstrained artwork before scaling, including content wider than its card.
+  #layout(size => {
+    let artwork = text(size: label-size, body)
+    std.scale(size.width / measure(artwork).width * 100%, reflow: true, artwork)
+  })
+  #v(7pt)
+  #text(size: paragraph-size, caption)
+]
 
 #let takeaway(body) = block(
   width: 100%,
@@ -49,7 +46,7 @@
 #let leader = (paint: rgb("#78828C"), thickness: 0.5pt)
 
 // Dressed vertices use hatching; trailing options position their labels.
-#let dressed_vertex(pos, label, offset, radius: 0.25, stroke: 0.5pt, ..style) = {
+#let dressed-vertex(pos, label, offset, radius: 0.25, stroke: 0.5pt, ..style) = {
   circle(pos, radius: radius, fill: hatched, stroke: stroke)
   content((rel: offset, to: pos), $#label$, ..style)
 }
@@ -59,9 +56,7 @@
   for (idx, fraction) in momenta {
     let turn = fraction * 360deg
     // trail the label a few degrees behind its arrowhead
-    let lag = turn - 3deg
-    let offset = ((0.75 * radius) * calc.cos(lag), (0.75 * radius) * calc.sin(lag))
-    content((rel: offset, to: "loop"), $p_#idx$, size: label-size)
+    content((rel: (turn - 3deg, 0.75 * radius), to: "loop"), $p_#idx$)
     mark(
       (name: "loop", anchor: turn),
       (name: "loop", anchor: turn + sweep),
@@ -78,9 +73,8 @@
 
 // === 1  Recognize the two topologies ===
 #let figure-0 = [
-
   #let radius = 1
-  #let vertex = dressed_vertex.with(radius: 0.25 * radius, stroke: auto, anchor: "south")
+  #let vertex = dressed-vertex.with(radius: 0.25 * radius, stroke: auto, anchor: "south")
 
   #canvas(length: 2.63cm, {
     // Gamma^(3) loop: two dressed three-point vertices on the external legs
@@ -102,7 +96,6 @@
 
 // === 2  Resolve the internal labels ===
 #let figure-1 = [
-
   #let momentum-arrow = (
     mark: (end: "stealth", fill: black, scale: .5),
     stroke: (thickness: 0.75pt),
@@ -110,7 +103,7 @@
 
   #let radius = 1.25
   #let med-rad = 0.175 * radius
-  #let vertex = dressed_vertex.with(radius: 0.15 * radius)
+  #let vertex = dressed-vertex.with(radius: 0.15 * radius)
   // Momentum arrow of length 0.6*radius, drawn just above height `y`.
   #let momentum(idx, x-center, y) = {
     let half = 0.3 * radius
@@ -171,7 +164,6 @@
 
 // === 3  Insert the changing cutoff ===
 #let figure-2 = [
-
   // Regulator insertion: a circled cross on an opaque gray disc, labeled on its outer `side`.
   #let cross(pos, label, side) = {
     content(
@@ -189,7 +181,7 @@
 
   #let radius = 1.25
   #let med-rad = 0.13 * radius
-  #let vertex = dressed_vertex.with(radius: 0.1 * radius)
+  #let vertex = dressed-vertex.with(radius: 0.1 * radius)
   #let q-arrow = (
     mark: (end: "stealth", fill: black, scale: .5, length: .2, angle: 60deg),
     stroke: .5pt,

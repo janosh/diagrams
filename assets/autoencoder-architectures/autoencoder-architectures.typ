@@ -3,7 +3,7 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -34,7 +34,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -110,8 +110,7 @@
   },
 )
 
-// === 6  These choices can be combined ===
-#let figure-5 = [
+#let combinations = [
   #align(center)[
     #text(size: 16pt, fill: rgb("#006560"))[representation]\
     #v(9pt)
@@ -153,7 +152,7 @@ Every autoencoder learns to reconstruct an input through an intermediate represe
   ),
   (
     [6  These choices can be combined],
-    figure-5,
+    combinations,
     [A convolutional model can also be sparse, variational, or denoising. These names describe different design dimensions, not mutually exclusive model families.],
   ),
 )

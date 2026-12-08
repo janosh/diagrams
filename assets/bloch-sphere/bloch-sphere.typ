@@ -9,6 +9,8 @@
   let vec-a = (rad / 3, rad / 2)
   let phi-point = (rad / 3, -rad / 5)
   let x1-end = (-rad / 5 * 1.2, -rad / 3 * 1.2)
+  // Darker than Typst gray so the label leader and angle arcs read on both page themes.
+  let ink = luma(100)
 
   // Bloch vector
   line((0, 0), vec-a, mark: (
@@ -20,7 +22,7 @@
   ))
   // labeled outside the sphere: near the tip the x_3 axis and the outline leave no room
   let label-at = (0.8 * rad, 0.95 * rad)
-  line(vec-a, label-at, stroke: luma(100) + 0.5pt)
+  line(vec-a, label-at, stroke: ink + 0.5pt)
   content(label-at, [Bloch vector $arrow(a)$], anchor: "south-west", padding: 2pt)
 
   // Dashed projection onto the equatorial plane
@@ -35,9 +37,6 @@
     content(end, label, anchor: anchor, padding: pad)
   }
 
-  // Angles
-  // Darker than Typst gray so the angle arcs read on both page themes.
-  let ink = luma(100)
   draw.set-style(angle: (stroke: (paint: ink, thickness: .5pt), mark: (fill: ink, scale: .7)))
   angle.angle((0, 0), x1-end, phi-point, label: $phi$, mark: (end: "stealth"))
   angle.angle((0, 0), vec-a, (0, 1), label: $theta$, label-radius: 0.75, mark: (start: "stealth"))

@@ -23,9 +23,7 @@
 
   line((rel: (-1, 0), to: "dot"), "dot", name: "input", ..arrow-style)
   content("input.start", $ partial_t (partial V) / (partial chi) = $, anchor: "east", padding: (
-    0,
-    5pt,
-    0,
+    x: 5pt,
   ))
 
   // Momentum arrows circulating clockwise along the loop

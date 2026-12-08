@@ -16,10 +16,10 @@
 // against the drawing direction (antiparticle lines run backwards in time).
 #let fermion(from, to, color, reverse: false) = {
   line(from, to, stroke: color + weight)
-  let (a, b) = if reverse { (to, from) } else { (from, to) }
+  let (tail, head) = if reverse { (to, from) } else { (from, to) }
   line(
-    (a, 50%, b),
-    ((a, 50%, b), 0.24, b),
+    (tail, 50%, head),
+    ((tail, 50%, head), 0.24, head),
     stroke: color + weight,
     mark: (end: "stealth", fill: color, scale: 1.3, stroke: (join: "miter")),
   )
@@ -28,34 +28,34 @@
 #let vertex(pos) = circle(pos, radius: .11, fill: ink, stroke: none)
 
 #canvas(length: 1cm, {
-  let (a, b) = ((-1.15, 0), (1.05, 0)) // annihilation and pair-creation vertices
+  let (e-vertex, q-vertex) = ((-1.15, 0), (1.05, 0)) // annihilation and pair-creation vertices
   let (e-minus, e-plus) = ((-2.6, 2.2), (-2.6, -2.2))
   let (q-end, qbar-end) = ((2.45, 2.25), (2.45, -2.2))
-  let g-vtx = (b, 50%, q-end) // gluon emission vertex halfway along the outgoing quark
+  let g-vertex = (q-vertex, 50%, q-end) // gluon emission vertex halfway along the outgoing quark
   let g-end = (3.4, 0.7)
 
   // incoming leptons: e- flows into the vertex, e+ arrow points back out of it
-  fermion(e-minus, a, lepton)
-  fermion(e-plus, a, lepton, reverse: true)
+  fermion(e-minus, e-vertex, lepton)
+  fermion(e-plus, e-vertex, lepton, reverse: true)
 
   // virtual photon
-  decorations.wave(line(a, b), amplitude: .22, segments: 4, stroke: photon + weight)
+  decorations.wave(line(e-vertex, q-vertex), amplitude: .22, segments: 4, stroke: photon + weight)
 
   // outgoing quark (arrow away from vertex) and antiquark (arrow back toward it)
-  fermion(b, g-vtx, quark)
-  fermion(g-vtx, q-end, quark)
-  fermion(b, qbar-end, quark, reverse: true)
+  fermion(q-vertex, g-vertex, quark)
+  fermion(g-vertex, q-end, quark)
+  fermion(q-vertex, qbar-end, quark, reverse: true)
 
   // radiated gluon
   decorations.coil(
-    line(g-vtx, g-end),
+    line(g-vertex, g-end),
     amplitude: .3,
     segments: 4,
     factor: 130%,
     stroke: gluon + weight,
   )
 
-  for pos in (a, b, g-vtx) { vertex(pos) }
+  for pos in (e-vertex, q-vertex, g-vertex) { vertex(pos) }
 
   // particle labels: name in words, then symbol
   let named(color, name, symbol) = text(fill: color)[#text(size: 18pt, name) #symbol]

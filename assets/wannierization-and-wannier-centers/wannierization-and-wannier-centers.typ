@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: circle, content, line, rect
 
 // Bloch/Wannier conventions: orthonormal Bloch states on a finite periodic mesh.
@@ -19,7 +19,6 @@
 #set page(width: auto, height: auto, margin: 0pt, fill: none)
 #set text(font: "Avenir Next", size: 18pt, fill: rgb("#19304E"))
 #set par(leading: 0.5em)
-#set math.equation(numbering: none)
 
 #let ink = rgb("#19304E")
 #let muted = rgb("#43536A")
@@ -79,7 +78,6 @@
 )
 #let make_bond(left_weight, sigma) = (
   left_weight: left_weight,
-  sigma: sigma,
   center: 1 - left_weight,
   density: position => (
     left_weight * gaussian(position, 0, sigma) + (1 - left_weight) * gaussian(position, 1, sigma)
@@ -95,19 +93,14 @@
     (left, -top),
     block(width: width * 1pt, text(size: size, fill: color, weight: weight, aligned)),
     anchor: "north-west",
-    padding: 0pt,
   )
 }
 #let heading = label.with(size: 21pt, weight: "bold")
 #let equation = label.with(size: 22pt, color: ink, centered: true)
-#let symbol(center_x, center_y, body, size: 20pt, color: ink) = {
-  content(
-    (center_x, -center_y),
-    text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body),
-    anchor: "center",
-    padding: 0pt,
-  )
-}
+#let symbol(center_x, center_y, body, size: 20pt, color: ink) = content(
+  (center_x, -center_y),
+  text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body),
+)
 #let panel(left, top, width, height, fill) = {
   rect((left, -top), (left + width, -top - height), radius: 12, fill: fill, stroke: none)
 }
@@ -129,18 +122,27 @@
     stroke: 1pt + orange,
   )
 }
+// Raw drawable for dense sample curves: skips CeTZ's per-point coordinate resolution.
+#let polyline(..args) = (
+  ctx => {
+    let points = util.apply-transform(ctx.transform, ..args.pos())
+    (ctx: ctx, drawables: drawable.line-strip(points, ..args.named()))
+  },
+)
+// Native shapes in one CeTZ content per plot: per-point CeTZ overhead dominated compile time.
 #let wave_plot(left, baseline, width, amplitude, wave, accent, atoms: true) = {
-  line((left, -baseline), (left + width, -baseline), stroke: 0.8pt + grid_color)
-  let points = range(561).map(sample_idx => {
-    let position = -3.5 + sample_idx / 80
-    (left + (position + 3.5) * width / 7, -baseline + amplitude * wave(position))
-  })
-  line(..points, stroke: 2.2pt + accent)
-  if atoms {
-    for cell_idx in cell_indices {
-      circle((left + (cell_idx + 3.5) * width / 7, -baseline), radius: 2.4, fill: ink, stroke: none)
+  let heights = range(561).map(sample_idx => amplitude * wave(-3.5 + sample_idx / 80))
+  let half_height = calc.max(2.4, ..heights.map(calc.abs))
+  let point(x, height) = (x * 1pt, (half_height - height) * 1pt)
+  let (first, ..rest) = heights.enumerate().map(((idx, height)) => point(idx * width / 560, height))
+  content((left + width / 2, -baseline), box(width: width * 1pt, height: 2 * half_height * 1pt, {
+    place(std.line(start: point(0, 0), end: point(width, 0), stroke: 0.8pt + grid_color))
+    place(curve(stroke: 2.2pt + accent, curve.move(first), ..rest.map(curve.line)))
+    for cell_idx in if atoms { cell_indices } else { () } {
+      let (dx, dy) = point((cell_idx + 3.5) * width / 7 - 2.4, 2.4)
+      place(dx: dx, dy: dy, std.circle(radius: 2.4pt, fill: ink))
     }
-  }
+  }))
 }
 
 // Unit phase arrows, placed head to tail. The sum closes for any nonzero cell
@@ -172,7 +174,7 @@
   })
   let upper = samples.map(((center_x, height)) => (center_x, -baseline + height))
   let lower = samples.rev().map(((center_x, height)) => (center_x, -baseline - height))
-  line(..upper, ..lower, close: true, fill: teal.lighten(70%), stroke: 1pt + teal)
+  polyline(..upper, ..lower, close: true, fill: teal.lighten(70%), stroke: 1pt + teal)
 }
 
 #canvas(length: 1pt, {
@@ -327,15 +329,14 @@
     let position = -0.65 + 2.3 * sample_idx / 300
     (density_x(position), -density_baseline + 61 * (center_example.density)(position))
   })
-  line(
+  polyline(
     (density_left, -density_baseline),
     ..density_points,
     (density_left + density_width, -density_baseline),
     close: true,
     fill: teal.lighten(71%),
-    stroke: none,
   )
-  line(..density_points, stroke: 2pt + teal)
+  polyline(..density_points, stroke: 2pt + teal)
   arrow(
     density_left - 9,
     density_baseline,

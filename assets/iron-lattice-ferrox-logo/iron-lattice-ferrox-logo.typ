@@ -1,5 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
-#import draw: circle, line, on-layer
+#import "@preview/cetz:0.5.3": canvas, drawable
 
 // === Configuration ===
 #let show-grid = true // false = render single logo, true = render all in grid
@@ -36,53 +35,54 @@
   let ratio = scale / 1cm
   let (red, green, blue) = grad
 
-  let color-at(x, y) = {
+  let stroke-at((x, y), thickness) = {
     let fraction = calc.clamp((x + 0.4 * y) / 11, 0, 1)
     let channel(base, slope) = calc.clamp(calc.floor(base + fraction * slope), 0, 255)
-    rgb(channel(..red), channel(..green), channel(..blue))
+    (paint: rgb(channel(..red), channel(..green), channel(..blue)), thickness: thickness * ratio)
   }
 
-  // Edges go on a lower layer so every node is drawn on top of them.
-  let lattice-edges(..pairs) = on-layer(-1, for (from, to) in pairs.pos() {
-    let mid = ((from.at(0) + to.at(0)) / 2, (from.at(1) + to.at(1)) / 2)
-    line(from, to, stroke: (paint: color-at(..mid), thickness: 1.5pt * ratio))
-  })
-  let lattice-nodes(..positions) = for pos in positions.pos() {
-    circle(pos, radius: node-radius, fill: white, stroke: (
-      paint: color-at(..pos),
-      thickness: 3pt * ratio,
-    ))
-  }
+  let half-diag = 0.75 * cell-size // diamond center-to-tip distance
+  let x-cx = 6.8 * cell-size
+  let x-cy = 3 * half-diag // flat bottom of the truncated x aligns with the F baseline
 
   // Four corners in order around the cell plus a center node, joined by sides and both diagonals.
-  let cell((c0, c1, c2, c3), center) = {
-    lattice-edges((c0, c1), (c1, c2), (c2, c3), (c3, c0), (c0, c2), (c1, c3))
-    lattice-nodes(c0, c1, c2, c3, center)
+  let cells = f-cells.map(((col, row)) => {
+    let (x0, y0) = (col * cell-size, row * cell-size)
+    let (x1, y1) = (x0 + cell-size, y0 + cell-size)
+    (((x0, y0), (x1, y0), (x1, y1), (x0, y1)), (x0 + cell-size / 2, y0 + cell-size / 2))
+  })
+  for (ox, oy) in x-inner {
+    let (cx, cy) = (x-cx + ox * half-diag, x-cy + oy * half-diag)
+    cells.push((
+      ((cx, cy + half-diag), (cx + half-diag, cy), (cx, cy - half-diag), (cx - half-diag, cy)),
+      (cx, cy),
+    ))
+  }
+  let (edges, nodes) = ((), ())
+  for ((c0, c1, c2, c3), center) in cells {
+    edges += ((c0, c1), (c1, c2), (c2, c3), (c3, c0), (c0, c2), (c1, c3))
+    nodes += (c0, c1, c2, c3, center)
+  }
+  // Truncated tip diamonds: remove outward vertex (top for upper, bottom for lower)
+  for (ox, oy) in x-tips {
+    let (cx, cy) = (x-cx + ox * half-diag, x-cy + oy * half-diag)
+    let kept = (cx, cy - if oy > 0 { half-diag } else { -half-diag })
+    let (right, left) = ((cx + half-diag, cy), (cx - half-diag, cy))
+    edges += ((right, kept), (kept, left), (left, right), ((cx, cy), kept))
+    nodes += (right, left, (cx, cy), kept)
   }
 
-  canvas(length: scale, {
-    let d = 0.75 * cell-size
-    let x-cx = 6.8 * cell-size
-    let x-cy = 3 * d // flat bottom of the truncated x aligns with the F baseline
-
-    for (col, row) in f-cells {
-      let (x0, y0) = (col * cell-size, row * cell-size)
-      let (x1, y1) = (x0 + cell-size, y0 + cell-size)
-      cell(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), (x0 + cell-size / 2, y0 + cell-size / 2))
-    }
-    for (ox, oy) in x-inner {
-      let (cx, cy) = (x-cx + ox * d, x-cy + oy * d)
-      cell(((cx, cy + d), (cx + d, cy), (cx, cy - d), (cx - d, cy)), (cx, cy))
-    }
-    // Truncated tip diamonds: remove outward vertex (top for upper, bottom for lower)
-    for (ox, oy) in x-tips {
-      let (cx, cy) = (x-cx + ox * d, x-cy + oy * d)
-      let kept = (cx, cy - if oy > 0 { d } else { -d })
-      let (right, left) = ((cx + d, cy), (cx - d, cy))
-      lattice-edges((right, kept), (kept, left), (left, right), ((cx, cy), kept))
-      lattice-nodes(right, left, (cx, cy), kept)
-    }
-  })
+  // Raw drawables in one element (per-element CeTZ overhead would dominate), edges first under nodes
+  let edge(((x0, y0), (x1, y1))) = {
+    let stroke = stroke-at(((x0 + x1) / 2, (y0 + y1) / 2), 1.5pt)
+    drawable.line-strip(((x0, y0), (x1, y1)), stroke: stroke)
+  }
+  let disc = drawable.ellipse.with(fill: white)
+  let node(pos) = disc(..pos, 0, node-radius, node-radius, stroke: stroke-at(pos, 3pt))
+  let drawables = edges.map(edge) + nodes.map(node)
+  canvas(length: scale, (
+    ctx => (ctx: ctx, drawables: drawable.apply-transform(ctx.transform, drawables)),
+  ))
 }
 
 // === Output ===

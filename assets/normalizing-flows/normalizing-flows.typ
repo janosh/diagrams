@@ -1,11 +1,10 @@
 #import "@preview/cetz:0.5.3": canvas, draw
-#import "@preview/cetz-plot:0.1.4": plot
-#import draw: circle, content, group, hobby, line, polygon, rect, translate
+#import draw: circle, content, hobby, line, polygon, rect
 #let label-size = 12pt
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -36,7 +35,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -69,17 +68,14 @@
   circle((x, y + 0.3), radius: 1, stroke: (dash: "dashed"), name: name)
   line((x - 0.8, y), (x + 0.8, y), mark: (end: "stealth", scale: 0.5, fill: black))
   line((x, y - 0.5), (x, y + 1.1), mark: (end: "stealth", scale: 0.5, fill: black))
-  group({
-    translate((x - 0.8, y))
-    plot.plot(size: (1.6, 1.1), axis-style: none, y-min: 0, y-max: 1.5, {
-      plot.add(
-        style: (stroke: blue.darken(20%) + 1.2pt),
-        domain: (-0.8, 0.8),
-        samples: 100,
-        dist-fn,
-      )
-    })
-  })
+  // 100 samples over x in [-0.8, 0.8], densities in [0, 1.5] squeezed into a height of 1.1.
+  line(
+    ..range(100).map(idx => {
+      let dx = -0.8 + idx * 1.6 / 99
+      (x + dx, y + dist-fn(dx) * 1.1 / 1.5)
+    }),
+    stroke: blue.darken(20%) + 1.2pt,
+  )
 }
 
 #let flow-chain = canvas(length: .82cm, {
@@ -187,7 +183,6 @@
     (5, "d-plus-1", orange),
     (7, "D", orange),
   )
-  let transformed = ("d-plus-1", "D")
 
   for (prefix, y-pos, labels) in (
     ("x", 0, ($x_1$, $x_2$, $x_d$, $x_(d+1)$, $x_D$)),
@@ -231,7 +226,7 @@
   }
 
   // Multiply by s then add t along each transformed coordinate.
-  for suffix in transformed {
+  for suffix in ("d-plus-1", "D") {
     for (source, label, color, glyph, pos) in (
       ("s", $dot.o$, orange, ink.orange, "40%"),
       ("t", $plus.o$, teal, ink.teal, "70%"),
@@ -245,10 +240,6 @@
         fill: color,
         padding: .1pt,
       )
-    }
-  }
-  for suffix in transformed {
-    for (source, color) in (("s", orange), ("t", teal)) {
       hobby(
         source + "-circle",
         "op-" + source + suffix,

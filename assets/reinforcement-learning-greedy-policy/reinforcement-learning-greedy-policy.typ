@@ -9,25 +9,20 @@
 #canvas({
   let arrow = (mark: (end: "stealth", fill: black, scale: .55), stroke: .9pt)
   let heavy = (mark: (end: "stealth", fill: black, scale: .65), stroke: 1.3pt)
-  let panel-w = 1.65
-  let marker-w = .65
-  let y-box = -3.9
-  let state-gap = 4.8
-  let west-rim(x) = (x - .03, y-box + panel-w / 2)
+  let (panel-w, marker-w, y-box, state-gap) = (1.65, .65, -3.9, 4.8)
 
   // Grid-world panel (agent marker, $$ goal) with the policy output, chosen action and reward above it.
   let state(x, idx, q, action, reward, symbol, mark-pos, greedy-x, dollar-pos) = {
-    let (mid, top) = (x + panel-w / 2, y-box + panel-w)
-    let panel = ((x, y-box), (x + panel-w, top))
+    let panel = ((x, y-box), (x + panel-w, y-box + panel-w))
     rect(..panel, stroke: none, fill: rgb("#cdd3da"), name: "panel")
     rect(
       (rel: mark-pos, to: "panel.south-west"),
-      (rel: (mark-pos.at(0) + marker-w, mark-pos.at(1) + marker-w), to: "panel.south-west"),
+      (rel: (marker-w, marker-w)),
       fill: rgb("#aaaaff"),
       stroke: none,
     )
-    rect(..panel, stroke: 1.2pt, fill: none)
-    content((rel: dollar-pos, to: "panel.south-west"), text(fill: green)[\$ \$], anchor: "center")
+    rect(..panel, stroke: 1.2pt)
+    content((rel: dollar-pos, to: "panel.south-west"), text(fill: green)[\$ \$])
     content((rel: (0, -.28), to: "panel.south"), $s_#idx$, anchor: "north")
 
     line("panel.north", (rel: (0, 1.6), to: "panel.north"), ..heavy, name: "policy")
@@ -37,7 +32,7 @@
     // squiggle from the greedy score up to the chosen action, straightening into the arrowhead
     decorations.wave(
       line(
-        (rel: (0, .08), to: ((mid + greedy-x, 0), "|-", "scores.north")),
+        (rel: (0, .08), to: ((x + panel-w / 2 + greedy-x, 0), "|-", "scores.north")),
         (rel: (0, -.08), to: "action.south"),
       ),
       amplitude: .035,
@@ -84,7 +79,8 @@
 
   for (idx, symbol) in ("↑", "→").enumerate() {
     let (x, next-x) = (idx * state-gap, (idx + 1) * state-gap)
-    bezier((x + 1.35, 1.10), west-rim(next-x), (x + 3.65, 1.10), (x + 3.55, -3.0), ..heavy)
+    let panel-west = (next-x - .03, y-box + panel-w / 2)
+    bezier((x + 1.35, 1.10), panel-west, (x + 3.65, 1.10), (x + 3.55, -3.0), ..heavy)
     content(
       (next-x - .25, -3.18),
       $cal(T)(s_#idx, #symbol)$,

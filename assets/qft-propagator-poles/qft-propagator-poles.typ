@@ -26,7 +26,7 @@
   )
   content((rel: (0.8, -0.2), to: "y-axis.end"), $"Im"(p_0)$)
 
-  content((cut-x, -q0 / 2), [#math.underbrace(box(width: 7.5em))], name: "q0-brace", angle: -90deg)
+  content((cut-x, -q0 / 2), math.underbrace(box(width: 7.5em)), name: "q0-brace", angle: -90deg)
   content((rel: (-0.5, 0), to: "q0-brace"), $q_0$)
 
   // Matsubara frequencies

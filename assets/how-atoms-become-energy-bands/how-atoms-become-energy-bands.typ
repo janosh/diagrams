@@ -107,10 +107,10 @@
     let shown = calc.min(atom_count, 7)
     for idx in range(shown) { atom(center_x + (idx - (shown - 1) / 2) * 21, 245, radius: 12) }
     if atom_count > shown { symbol(center_x + 88, 245, $dots.c$, size: 18pt, color: blue) }
+    let thickness = if atom_count > shown { 0.9pt } else { 2pt }
     for level_idx in range(1, atom_count + 1) {
       let energy = -2 * calc.cos(level_idx * calc.pi / (atom_count + 1))
       let level_y = 327 - 29 * energy
-      let thickness = if atom_count > shown { 0.9pt } else { 2pt }
       line((center_x - 44, -level_y), (center_x + 44, -level_y), stroke: thickness + blue)
     }
     let count_label = if atom_count == 1 {
@@ -156,10 +156,7 @@
   draw.translate((0, -25))
 
   // Band dispersion. Horizontal coordinate is k, not position.
-  let plot_left = 80
-  let plot_width = 410
-  let plot_top = 594
-  let plot_height = 178
+  let (plot_left, plot_width, plot_top, plot_height) = (80, 410, 594, 178)
   let (plot_right, plot_bottom) = (plot_left + plot_width, plot_top + plot_height)
   let (axis_y, tick_y, footnote_top) = (plot_bottom + 8, plot_bottom + 28, plot_bottom + 58)
   let energy_y(energy) = plot_top + plot_height / 2 - energy * plot_height / 4

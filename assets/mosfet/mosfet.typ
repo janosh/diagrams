@@ -68,7 +68,6 @@
     padding: (top: 2pt),
   )
 
-  // Title
   content(
     "gate-metal.north",
     [gate voltage $V_G > V_"th"$ induces the channel],

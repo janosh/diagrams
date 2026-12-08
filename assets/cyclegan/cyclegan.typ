@@ -6,7 +6,7 @@
 
 #canvas({
   let node-radius = .42
-  let arr = (mark: (end: "stealth", fill: black, scale: .7), stroke: black + 1pt)
+  let arrow-style = (mark: (end: "stealth", fill: black, scale: .7), stroke: black + 1pt)
 
   let vertices = (
     a-real: ((0, 0), $arrow(a)_"real"$),
@@ -23,7 +23,7 @@
 
   // labeled arrow with text above and below its midpoint
   let labeled(from, to, name, above, below, dy: .35, dy-below: .35) = {
-    line(from, to, ..arr, name: name)
+    line(from, to, ..arrow-style, name: name)
     content((rel: (0, dy), to: name + ".mid"), above)
     content((rel: (0, -dy-below), to: name + ".mid"), below)
   }
@@ -49,14 +49,12 @@
   content((rel: (.1, 0), to: "disc.end"), [real?], anchor: "west")
 
   // routing dots
-  let pt1 = (3, 1.7)
-  let pt2 = (3, 4.0)
-  let pt3 = (2.85, 3.35)
+  let (pt1, pt2, pt3) = ((3, 1.7), (3, 4.0), (2.85, 3.35))
   for pt in (pt1, pt2) { circle(pt, radius: .07, fill: black, stroke: none) }
 
   // solid feeds
-  line((rel: (0, node-radius), to: "b-fake"), (rel: (0, -.07), to: pt1), ..arr)
-  line((rel: (node-radius, 0), to: "b-real"), (rel: (-.07, 0), to: pt2), ..arr)
+  line((rel: (0, node-radius), to: "b-fake"), (rel: (0, -.07), to: pt1), ..arrow-style)
+  line((rel: (node-radius, 0), to: "b-real"), (rel: (-.07, 0), to: pt2), ..arrow-style)
 
   // dashed selector curve pt1 ↔ pt2, bowing left through the switch pivot pt3,
   // which is drawn after the dash so its opaque fill occludes it
@@ -67,7 +65,7 @@
   line(
     (rel: (.085, -.031), to: pt3),
     (rel: (-node-radius * .8, node-radius * .8), to: "b-disc"),
-    ..arr,
+    ..arrow-style,
   )
 
   // dashed cyclic-consistency loop

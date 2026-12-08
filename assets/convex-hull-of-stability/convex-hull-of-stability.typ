@@ -5,17 +5,13 @@
 #set text(size: 12pt)
 
 #canvas({
-  // Diagram dimensions and styles
-  let width = 12
-  let height = 8
+  let (width, height) = (12, 8)
   let point-radius = 0.15
   let line-thickness = 1.5pt
   let arrow-style = (mark: (end: "stealth", fill: black), stroke: line-thickness)
   let hull-color = blue.darken(20%)
-  let green = rgb("#4d8000")
-  // Darker than Typst's red/orange/gray so labels stay legible on light and inverted dark pages
-  let red = rgb("#c42a20")
-  let orange = rgb("#b35500")
+  // Darker than Typst's green/red/orange/gray so labels stay legible on light and inverted dark pages
+  let (green, red, orange) = ("#4d8000", "#c42a20", "#b35500").map(rgb)
   let hypothetical = luma(110)
 
   // Draw axes first to establish named positions

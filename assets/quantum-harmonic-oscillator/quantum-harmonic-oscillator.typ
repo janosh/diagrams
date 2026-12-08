@@ -4,7 +4,7 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -35,7 +35,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -86,7 +86,7 @@
     )
   }
   let plot-size = (9, 6)
-  canvas(length: 1cm, {
+  canvas({
     draw.set-style(legend: (fill: rgb("#cdd3da")))
     plot.plot(
       size: plot-size,

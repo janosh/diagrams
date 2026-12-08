@@ -16,9 +16,7 @@
 
 #canvas({
   let arrow-style = (mark: (end: "stealth", fill: black, scale: .75))
-  let plot-height = 4
-  let plot-width = 10
-  let y-offset = 4.5
+  let (plot-height, plot-width, y-offset) = (4, 10, 4.5)
   // Both plots share the left edge; the top one sits y-offset above the bottom one.
   let (x0, y0) = (-5, 0)
 
@@ -60,27 +58,20 @@
 
   let atom = sphere.with(radius: 0.20)
   // BaTiO3 perovskite cell around the origin: Ba on the corners, O on the face centers, Ti
-  // displaced by ti_y.
-  let draw-unit-cell(ti_y) = {
+  // displaced by ti-y.
+  let draw-unit-cell(ti-y) = {
     let back = -1.0
     let corners = ((-1, -1), (1, -1), (-1, 1), (1, 1))
     let barium = atom.with(fill: rgb("#00ffff"))
     let oxygen = atom.with(fill: red)
-    let ti-pos = (0, ti_y, back / 2)
+    let ti-pos = (0, ti-y, back / 2)
     let bond(end) = line((ti-pos, 15%, end), (ti-pos, 85%, end), stroke: 1pt)
 
     rect((-1, -1, 0), (1, 1, 0), stroke: 0.7pt)
-    for (start, end) in (
-      ((-1, -1, 0), (-1, -1, back)),
-      ((1, -1, 0), (1, -1, back)),
-      ((-1, -1, back), (1, -1, back)),
-      ((-1, 1, back), (1, 1, back)),
-      ((-1, -1, back), (-1, 1, back)),
-      ((1, -1, back), (1, 1, back)),
-      ((1, 1), (1, 1, back)),
-      ((-1, 1), (-1, 1, back)),
-    ) {
-      line(start, end, stroke: 0.7pt)
+    // depth edges from each front corner, then the back face
+    for corner in corners { line((..corner, 0), (..corner, back), stroke: 0.7pt) }
+    for (first, second) in ((0, 1), (2, 3), (0, 2), (1, 3)) {
+      line((..corners.at(first), back), (..corners.at(second), back), stroke: 0.7pt)
     }
 
     // Back plane, then the middle plane, then the front plane: preserve occlusion.
@@ -89,8 +80,8 @@
     bond((0, 0, back))
 
     // Ti bonds only to the apical O it moves toward (both when centered).
-    if ti_y >= 0 { bond((0, 1, back / 2)) }
-    if ti_y <= 0 { bond((0, -1, back / 2)) }
+    if ti-y >= 0 { bond((0, 1, back / 2)) }
+    if ti-y <= 0 { bond((0, -1, back / 2)) }
     bond((-1, 0, back / 2))
     bond((1, 0, back / 2))
     for offset in ((0, 1), (0, -1), (-1, 0), (1, 0)) { oxygen((..offset, back / 2)) }
@@ -104,10 +95,10 @@
 
   scale(0.64)
   set-origin("potential-curve.mid")
-  for (center_x, ti_y) in ((-4.5, -0.2), (-0.5, 0), (3.5, 0.2)) {
+  for (center-x, ti-y) in ((-4.5, -0.2), (-0.5, 0), (3.5, 0.2)) {
     group({
-      set-origin((center_x, 2))
-      draw-unit-cell(ti_y)
+      set-origin((center-x, 2))
+      draw-unit-cell(ti-y)
     })
   }
 })

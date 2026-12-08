@@ -1,9 +1,9 @@
 #import "@preview/cetz:0.5.3": canvas, draw
 #import draw: circle, content, line, rect
 #set page(width: 660pt, height: auto, margin: 20pt, fill: none)
-#set text(font: "Avenir Next", size: 14pt, fill: rgb("#19324f"))
-#set par(leading: 0.55em)
 #let (blue, green, ink, gray) = (rgb("#0b5fa5"), rgb("#286744"), rgb("#19324f"), rgb("#cdd3da"))
+#set text(font: "Avenir Next", size: 14pt, fill: ink)
+#set par(leading: 0.55em)
 #let panel = block.with(
   width: 100%,
   inset: 12pt,
@@ -14,8 +14,7 @@
 
 // A one-degree-of-freedom oscillator H = p^2/(2m) + k q^2/2 uses canonical coordinates (q,p),
 // not two positions. Shell axes are the q and p intercepts of the H = energy ellipse.
-#let shell_energy = 1
-#let shell_width = .25
+#let (shell_energy, shell_width) = (1, .25)
 #let shell_axes(energy, mass: 1, stiffness: 1) = (
   calc.sqrt(2 * energy / stiffness),
   calc.sqrt(2 * mass * energy),
@@ -24,15 +23,20 @@
 #let orbit(ratio, turns: 1) = canvas(length: 1pt, {
   let (width, height) = (210, 125)
   rect((0, 0), (width, height), fill: gray, stroke: rgb("#78828c") + .6pt)
-  let previous = angle_point(0, ratio)
+  // One polyline per unwrapped run: thousands of per-step CeTZ lines dominated compile time.
+  // Break at identified edges: never draw a spurious chord across a wrap.
+  let runs = ((angle_point(0, ratio),),)
   for step in range(1, turns * 120 + 1) {
     let point = angle_point(step / 120, ratio)
-    // Break at identified edges: never draw a spurious chord across a wrap.
-    if calc.abs(point.at(0) - previous.at(0)) < .1 and calc.abs(point.at(1) - previous.at(1)) < .1 {
-      let scaled = (previous, point).map(((x, y)) => (width * x, height * y))
-      line(..scaled, stroke: blue + .65pt)
+    let previous = runs.last().last()
+    if range(2).all(axis => calc.abs(point.at(axis) - previous.at(axis)) < .1) {
+      runs.last().push(point)
+    } else {
+      runs.push((point,))
     }
-    previous = point
+  }
+  for run in runs.filter(run => run.len() > 1) {
+    line(..run.map(((x, y)) => (width * x, height * y)), stroke: blue + .65pt)
   }
   content((width / 2, -15), [angle $theta_1: 0 arrow.r 2pi$])
   content((-12, 62), rotate(-90deg, reflow: true)[angle $theta_2: 0 arrow.r 2pi$])

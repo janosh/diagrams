@@ -1,5 +1,5 @@
-#import "@preview/cetz:0.5.3": canvas, draw
-#import draw: circle, clip, content, line, rect
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
+#import draw: circle, content, line, rect
 
 // Harmonic, cubic and quartic Taylor terms vs TDEP force constants fit to MD forces. Potentials
 // use a 1D toy U(u) (u^6 stands in for higher orders); the TDEP column least-squares fits forces
@@ -19,7 +19,8 @@
 #let force(u) = -cs.enumerate().rev().fold(0, (acc, (k, c)) => acc * u + (k + 2) * c) * u
 // "MD snapshots": Boltzmann quantiles plus deterministic noise standing in for other atoms
 #let (kT, n-md, grid) = (0.5, 19, range(3001).map(idx => -3 + 7.5 * idx / 3000))
-#let cdf = grid.fold((), (acc, u) => acc + (acc.at(-1, default: 0) + calc.exp(-U(u) / kT),))
+#let cdf = ()
+#for u in grid { cdf.push(cdf.at(-1, default: 0) + calc.exp(-U(u) / kT)) }
 #let md-u = range(n-md).map(idx => grid.at(cdf.position(c => c >= (idx + 0.5) / n-md * cdf.last())))
 #let noise(idx) = 2 * calc.rem-euclid(calc.sin(idx * 12.9898 + 4.1) * 43758.5453, 1) - 1
 #let md-F = md-u.enumerate().map(((idx, u)) => force(u) + 0.22 * noise(idx))
@@ -38,6 +39,32 @@
   o.at(0) + (x - x0) / (x1 - x0) * w,
   o.at(1) + (y - y0) / (y1 - y0) * h,
 )
+// Polylines (one subpath per point array) as one raw drawable: `line` resolves every point
+#let polylines(..pieces, stroke: none, fill: none) = (
+  ctx => {
+    let subpaths = for pts in pieces.pos() {
+      let (first, ..rest) = util.apply-transform(ctx.transform, ..pts)
+      ((first, false, rest.map(pt => ("l", pt))),)
+    }
+    (ctx: ctx, drawables: drawable.path(subpaths, stroke: stroke, fill: fill))
+  },
+)
+// Pieces of a polyline within y-lo <= y <= y-hi, cut at the bounds like CeTZ `clip` but cheaper.
+// Assumes no segment crosses both bounds.
+#let clip-y(pts, (y-lo, y-hi)) = {
+  let inside(y) = y-lo <= y and y <= y-hi
+  let pieces = ((),)
+  for ((px, py), (x, y)) in pts.windows(2) {
+    if inside(py) { pieces.last().push((px, py)) }
+    if inside(py) != inside(y) {
+      let bound = if calc.max(y, py) > y-hi { y-hi } else { y-lo }
+      pieces.last().push((px + (x - px) * (bound - py) / (y - py), bound))
+      if inside(py) { pieces.push(()) }
+    }
+  }
+  if inside(pts.last().at(1)) { pieces.last().push(pts.last()) }
+  pieces.filter(piece => piece.len() > 1)
+}
 #let tip(color, scale) = (end: "stealth", fill: color, scale: scale)
 #let axes(P, (x0, x1), (y0, y1), x-label, y-label, y-axis-x: 0) = {
   line(P((x0, 0)), P((x1, 0)), stroke: muted + 1pt, mark: tip(muted, 0.7))
@@ -52,8 +79,8 @@
 #let marker(pos, color) = circle(pos, radius: 0.07, fill: color, stroke: white + 0.6pt)
 
 // Phonon propagator: a sine wave along the parametric curve p(t), t in [0, 1]
-#let wavy(p, waves: 5, amp: 0.13, color: ink, width: 1.6pt) = line(
-  ..range(waves * 16 + 1).map(idx => {
+#let wavy(p, waves: 5, amp: 0.13, color: ink, width: 1.6pt) = polylines(
+  range(waves * 16 + 1).map(idx => {
     let t = idx / (waves * 16)
     let ((x1, y1), (x2, y2)) = (p(calc.max(t - 1e-3, 0)), p(calc.min(t + 1e-3, 1)))
     let shift = amp * calc.sin(2 * calc.pi * waves * t) / calc.norm(x2 - x1, y2 - y1)
@@ -66,8 +93,8 @@
 #let arc((x, y), rx, ry, a, d) = t => (x + rx * calc.cos(a + d * t), y + ry * calc.sin(a + d * t))
 
 // Spectral function S(q, omega): Lorentzian of half width g (g = 0.045 peaks at 1) or delta spike
-#let lorentz(P, x0, g, color, dash: none) = line(
-  ..samples((0.62, 1.3)).map(x => P((x, 0.045 * g / (calc.pow(x - x0, 2) + g * g)))),
+#let lorentz(P, x0, g, color, dash: none) = polylines(
+  samples((0.62, 1.3)).map(x => P((x, 0.045 * g / (calc.pow(x - x0, 2) + g * g)))),
   stroke: (paint: color, thickness: 2.4pt, dash: dash),
   fill: if dash == none { color.transparentize(80%) },
 )
@@ -119,12 +146,10 @@
     content((col-mid(idx), -3), text(size: 14pt, fill: color, terms.at(idx)))
     // Row 1: true potential (gray) vs the model (dashed)
     let P = P-pot(idx)
-    let curve(f) = samples(u-lim).map(u => P((u, f(u))))
+    let curve(f) = clip-y(samples(u-lim).map(u => (u, f(u))), v-lim).map(piece => piece.map(P))
     axes(P, u-lim, v-lim, $u$, $U$)
-    clip(rect(P((u-lim.at(0), v-lim.at(0))), P((u-lim.at(1), v-lim.at(1)))), {
-      line(..curve(U), stroke: (paint: truth, thickness: 4pt, cap: "round"))
-      line(..curve(fits.at(idx)), stroke: dashed(color))
-    })
+    polylines(..curve(U), stroke: (paint: truth, thickness: 4pt, cap: "round"))
+    polylines(..curve(fits.at(idx)), stroke: dashed(color))
     content((col-mid(idx), -8.8), small(fill: color, pot-captions.at(idx)))
     // Row 3: spectral function axes with the harmonic frequency omega_0
     let P = P-spec(idx)
@@ -147,7 +172,7 @@
   label(P-pot(1), (2.05, -0.45), colors.at(1), [unbounded], anchor: "east")
   let (P, color) = (P-pot(3), colors.at(3))
   let strip = samples(u-lim, n: 120).map(u => P((u, -0.75 + 0.6 * calc.exp(-U(u) / kT))))
-  line(..strip, fill: color.transparentize(75%), stroke: none)
+  polylines(strip, fill: color.transparentize(75%))
   label(P, (1.25, -0.38), color)[$P(u)$ at $T$]
   for u in md-u { marker(P((u, U(u))), color) }
 

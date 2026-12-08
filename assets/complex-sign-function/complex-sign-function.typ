@@ -4,7 +4,7 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -35,7 +35,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -54,8 +54,10 @@
 #set text(font: "Avenir Next", size: paragraph-size, fill: rgb("#19324f"))
 #set par(leading: 0.55em)
 
-// === 1  Locate the quadrant ===
-#let figure-0 = canvas(length: 1.2cm, {
+// s = +1 (orange) where Re and Im share a sign, s = -1 (blue) where they differ
+#let (positive-color, negative-color) = (rgb("#ffa500"), rgb("#add8e6"))
+
+#let quadrant-view = canvas(length: 1.2cm, {
   let (half-size, gap) = (4, 0.15) // quadrant extent, gap between squares
   for (start, tip, label, offset) in (
     ((-half-size, 0), (half-size + 0.3, 0), $"Re"(p_0)$, (.4, .2)),
@@ -64,24 +66,21 @@
     draw.line(start, tip, mark: (end: "stealth", fill: black))
     draw.content((rel: offset, to: tip), label)
   }
-  for (s1, s2, color) in (
-    (1, 1, rgb("#ffa500")),
-    (-1, 1, rgb("#add8e6")),
-    (1, -1, rgb("#add8e6")),
-    (-1, -1, rgb("#ffa500")),
-  ) {
-    draw.rect(
-      (gap * s1, gap * s2),
-      (s1 * half-size, s2 * half-size),
-      fill: color.lighten(80%),
-      stroke: color.darken(40%),
-    )
-    draw.content((half-size / 2 * s1, half-size / 2 * s2), $s(p_0) = #calc.quo(s1, s2)$)
+  for sign-y in (1, -1) {
+    for sign-x in (1, -1) {
+      let color = if sign-x == sign-y { positive-color } else { negative-color }
+      draw.rect(
+        (gap * sign-x, gap * sign-y),
+        (sign-x * half-size, sign-y * half-size),
+        fill: color.lighten(80%),
+        stroke: color.darken(40%),
+      )
+      draw.content((half-size / 2 * sign-x, half-size / 2 * sign-y), $s(p_0) = #(sign-x * sign-y)$)
+    }
   }
 })
 
-// === 2  Lift the value to a height ===
-#let figure-1 = canvas(length: 3cm, {
+#let lifted-view = canvas(length: 3cm, {
   draw.set-style(line: (stroke: none))
   // Oblique 3D view of the (Re, Im, s) axes
   set-transform(matrix.transform-rotate-dir((1, 1, -2), (0, 2, .3)))
@@ -110,11 +109,11 @@
   )
   // s = -1 quadrants (blue) behind the zero plane, s = +1 quadrants (orange) in front.
   draw.on-layer(-1, {
-    face(-1, 0, -1, rgb(173, 216, 230))
-    face(0, -1, -1, rgb(173, 216, 230))
+    face(-1, 0, -1, negative-color)
+    face(0, -1, -1, negative-color)
   })
-  face(0, 0, 1, rgb(255, 165, 0))
-  face(-1, -1, 1, rgb(255, 165, 0))
+  face(0, 0, 1, positive-color)
+  face(-1, -1, 1, positive-color)
 
   // Grid in the zero plane, with arrowed Re and Im axes
   for idx in range(-1, 2) {
@@ -135,12 +134,12 @@ One quadrant-wise sign rule, viewed from above and as a lifted surface. This is 
 #card-grid(
   (
     [1  Locate the quadrant],
-    figure-0,
+    quadrant-view,
     [Equal signs of the real and imaginary parts give $+1$; opposite signs give $-1$. The sign flips on crossing either axis.],
   ),
   (
     [2  Lift the value to a height],
-    figure-1,
+    lifted-view,
     [The same two values become horizontal sheets. Height encodes the sign; the surface is discontinuous at the axes.],
   ),
 )

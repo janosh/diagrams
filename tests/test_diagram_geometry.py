@@ -339,22 +339,20 @@ def test_spherical_coordinates_guides_share_origin() -> None:
         assert points[0] == pytest.approx(center, rel=0, abs=1e-8)
 
 
-@pytest.mark.parametrize(
-    "crop",
-    [(-2.75, -1.45, 5.4, 5.2), (0, 0, 4, 3), (-1, -1, 3, 2), (-8, -8, 8, 8)],
-)
-def test_spherical_volume_crop_bounds(crop: tuple[float, float, float, float]) -> None:
-    """Honor crop size and position, including equal-size windows at different origins."""
-    source = f"""
-#import "/assets/spherical-volume-element/spherical-volume-element.typ": volume_element
-#set page(width: auto, height: auto, margin: 0pt, fill: none)
-#volume_element(crop: {crop})
-"""
-    root = compile_svg("spherical-volume-element", source=source)
-    x_min, y_min, x_max, y_max = crop
-    # Centimeters to points, with 9-decimal SVG serialization: allow 1e-8pt.
+def test_spherical_volume_crop_bounds() -> None:
+    """Honor the crop window's size and its offset from the axes' origin."""
+    x_min, y_min, x_max, y_max = evaluate_diagram(
+        "spherical-volume-element",
+        "(diagram.x_min, diagram.y_min, diagram.x_max, diagram.y_max)",
+    )
+    # A crop away from the origin makes its offset observable.
+    assert max(x_min, y_min) < 0 < min(x_max, y_max)
+    root = compile_svg("spherical-volume-element")
+    # Centimeters to points plus the 8pt page margins, with 9-decimal SVG serialization.
     assert svg_size(root) == pytest.approx(
-        [(x_max - x_min) * 72 / 2.54, (y_max - y_min) * 72 / 2.54], rel=0, abs=1e-8
+        [(hi - lo) * 72 / 2.54 + 16 for lo, hi in ((x_min, x_max), (y_min, y_max))],
+        rel=0,
+        abs=1e-8,
     )
     assert len(list(root.iter("{http://www.w3.org/2000/svg}clipPath"))) == 1
     position_vectors = [
@@ -365,7 +363,8 @@ def test_spherical_volume_crop_bounds(crop: tuple[float, float, float, float]) -
         and path.get("fill") == "none"
     ]
     assert len(position_vectors) == 1
-    # The position vector starts at the axes' origin, offset by the crop's top-left corner.
+    # In the clipped box (its parent carries the margin), the position vector starts at the
+    # axes' origin, offset by the crop's top-left corner.
     assert svg_path_points(position_vectors[0])[0] == pytest.approx(
         [-x_min * 72 / 2.54, y_max * 72 / 2.54], rel=0, abs=1e-8
     )
@@ -417,12 +416,13 @@ def test_spherical_volume_rendering() -> None:
         == [True] * 6
     )
     full_source = """
-#import "/assets/spherical-volume-element/spherical-volume-element.typ": volume_element
+#import "@preview/cetz:0.5.3": canvas
+#import "/assets/spherical-volume-element/spherical-volume-element.typ": geometry
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
-#volume_element(crop: none)
+#set text(size: 12pt)
+#canvas(geometry)
 """
     root = compile_svg("spherical-volume-element", source=full_source)
-    assert not list(root.iter("{http://www.w3.org/2000/svg}clipPath"))
     paths = list(root.iter("{http://www.w3.org/2000/svg}path"))
     guides = [
         path
@@ -659,20 +659,20 @@ def test_wannier_gauge_preserves_total_occupied_density() -> None:
 
 
 @pytest.mark.parametrize(
-    ("example_name", "expected_center"),
-    [("center_example", 0.7), ("si_bond", 0.5), ("gaas_bond", 0.617)],
+    ("example_name", "expected_center", "sigma"),
+    [("center_example", 0.7, 0.16), ("si_bond", 0.5, 0.3), ("gaas_bond", 0.617, 0.3)],
 )
 def test_wannier_center_matches_drawn_density_and_balance(
-    example_name: str, expected_center: float
+    example_name: str, expected_center: float, sigma: float
 ) -> None:
     """Normalize the center and chemical-bond examples and verify their first moments."""
-    density, center, left_weight, sigma = evaluate_diagram(
+    density, center, left_weight = evaluate_diagram(
         "wannierization-and-wannier-centers",
         f"""{{
           let bond = diagram.{example_name}
           (
             range(2801).map(sample_idx => (bond.density)(-3 + sample_idx / 400)),
-            bond.center, bond.left_weight, bond.sigma,
+            bond.center, bond.left_weight,
           )
         }}""",
     )
@@ -829,13 +829,12 @@ def test_thermoelectric_curve_normalization() -> None:
     """Normalize each transport curve independently without moving its samples."""
     result = evaluate_diagram(
         "zt-vs-n",
-        """(
-      diagram.curves.map(curve => (curve.points, diagram.normalize(curve.points))),
-      diagram.zt_peak,
-      diagram.plot_points,
-    )""",
+        """{
+      let curves = diagram.curves.map(curve => (curve.points, diagram.normalize(curve.points)))
+      (curves, diagram.zt_peak, diagram.plot_points, diagram.plot_points.map(diagram.densify))
+    }""",
     )
-    curves, peak, plotted = result
+    curves, peak, drawn, plotted = result
     assert len(curves) == 5
     tolerance = 4 * sys.float_info.epsilon  # One division of positive f64 values.
     for original, normalized in curves:
@@ -851,10 +850,11 @@ def test_thermoelectric_curve_normalization() -> None:
         assert max(value for _, value in normalized) == 1
     assert peak == max(curves[0][0], key=lambda point: point[1])
     # Dense curves retain every input point exactly and cannot introduce new extrema.
-    for idx, (dense, (original, normalized)) in enumerate(
-        zip(plotted, curves, strict=True)
+    for idx, (dense, knots, (original, normalized)) in enumerate(
+        zip(plotted, drawn, curves, strict=True)
     ):
-        knots = original if idx == 0 else normalized
+        # zT is drawn raw, every transport curve normalized.
+        assert knots == (original if idx == 0 else normalized)
         assert len(dense) == 100
         assert all(knot in dense for knot in knots)
         assert all(left[0] < right[0] for left, right in pairwise(dense))
@@ -942,34 +942,27 @@ def test_materials_molecule_and_descriptor_are_consistent() -> None:
     atoms, bonds, matrix = evaluate_diagram(
         "materials-informatics", "(diagram.atoms, diagram.bonds, diagram.matrix)"
     )
-    assert [atom["element"] for atom in atoms] == ["C", "C", "N", "O"] + ["H"] * 5
+    elements = [element for element, _pos in atoms]
+    assert elements == ["C", "C", "N", "O"] + ["H"] * 5
     valences = [0] * len(atoms)
     for left_idx, right_idx, order in bonds:
         valences[left_idx] += order
         valences[right_idx] += order
-    assert valences == [
-        {"C": 4, "N": 3, "O": 2, "H": 1}[atom["element"]] for atom in atoms
-    ]
+    assert valences == [{"C": 4, "N": 3, "O": 2, "H": 1}[elem] for elem in elements]
+    charge = {"H": 1, "C": 6, "N": 7, "O": 8}  # Atomic numbers.
     assert len(matrix) == len(atoms)
     # Powers, square root, multiplication, and division span fewer than eight f64 operations.
     tolerance = 8 * sys.float_info.epsilon
     for row_idx, row in enumerate(matrix):
         assert len(row) == len(atoms)
-        left = atoms[row_idx]
+        left, left_pos = atoms[row_idx]
         for col_idx, value in enumerate(row):
-            right = atoms[col_idx]
+            right, right_pos = atoms[col_idx]
             assert value == matrix[col_idx][row_idx]
             if row_idx == col_idx:
-                expected = 0.5 * left["charge"] ** 2.4
+                expected = 0.5 * charge[left] ** 2.4
             else:
-                separation = (
-                    sum(
-                        (start - end) ** 2
-                        for start, end in zip(left["pos"], right["pos"], strict=True)
-                    )
-                    ** 0.5
-                )
-                expected = left["charge"] * right["charge"] / separation
+                expected = charge[left] * charge[right] / dist(left_pos, right_pos)
             assert value == pytest.approx(expected, rel=tolerance, abs=0)
 
 
@@ -1041,7 +1034,7 @@ def test_roc_auc_labels_match_curve_areas() -> None:
     n_samples = 100_000
     for exponent, label in evaluate_diagram(
         "roc-curve",
-        "diagram.classifiers.map(((_, exponent)) => (exponent, diagram.auc(exponent)))",
+        "diagram.classifiers.map(((_, exponent, _)) => (exponent, diagram.auc(exponent)))",
     ):
         area = fsum(((idx + 0.5) / n_samples) ** exponent for idx in range(n_samples))
         assert label == round(area / n_samples, 2) > 0.5
@@ -1085,11 +1078,12 @@ def test_made_masks_are_autoregressive() -> None:
 
 def test_gpu_batch_carries_only_unconverged_structures() -> None:
     """Keep unconverged structures for the next step and drop converged ones for good."""
-    slots = evaluate_diagram("gpu-batching", "diagram.batch-slots")
-    last_step = max(step for step, *_ in slots)
-    for step, _row, label, converged in slots:
+    batches = evaluate_diagram("gpu-batching", "diagram.batches")
+    slots = [(step, *slot) for step, batch in enumerate(batches) for slot in batch]
+    last_step = len(batches) - 1
+    for step, label, converged in slots:
         later = sorted(
-            other[0] for other in slots if other[2] == label and other[0] > step
+            other[0] for other in slots if other[1] == label and other[0] > step
         )
         assert later[:1] == ([] if converged or step == last_step else [step + 1])
         assert not (converged and later)

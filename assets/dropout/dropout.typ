@@ -15,30 +15,23 @@
   // fully connect the remaining units of adjacent layers. `heads: false` drops the arrowheads,
   // which pile up into blobs where four or five edges converge on one unit of a dense network.
   let network(x-start, prefix, dropped: (), heads: true) = {
+    let node-name(layer-idx, height) = prefix + str(layer-idx) + "-" + str(height)
+    let edge-style = if heads { arrow-style } else { (:) }
     let prev-kept = ()
     for (layer-idx, heights) in layers.enumerate() {
-      let node-name(height) = prefix + str(layer-idx) + "-" + str(height)
+      let x = x-start + layer-idx * layer-gap
       let kept = heights.filter(height => (layer-idx, height) not in dropped)
-      content(
-        (x-start + layer-idx * layer-gap, node-gap - 0.5),
-        layer-names.at(layer-idx),
-        anchor: "north",
-      )
+      content((x, node-gap - 0.5), layer-names.at(layer-idx), anchor: "north")
       for height in heights {
-        circle(
-          (x-start + layer-idx * layer-gap, height * node-gap),
-          radius: 0.3,
-          stroke: 0.8pt,
-          name: node-name(height),
-        )
+        let name = node-name(layer-idx, height)
+        circle((x, height * node-gap), radius: 0.3, stroke: 0.8pt, name: name)
         if height not in kept {
-          content(node-name(height), text(fill: red, weight: "bold", size: 4em, baseline: -4pt)[×])
+          content(name, text(fill: red, weight: "bold", size: 4em, baseline: -4pt)[×])
         }
       }
       for from in prev-kept {
         for height in kept {
-          let edge-style = if heads { arrow-style } else { (:) }
-          line(prefix + str(layer-idx - 1) + "-" + str(from), node-name(height), ..edge-style)
+          line(node-name(layer-idx - 1, from), node-name(layer-idx, height), ..edge-style)
         }
       }
       prev-kept = kept

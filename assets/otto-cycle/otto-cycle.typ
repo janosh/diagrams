@@ -12,10 +12,10 @@
   // must live inside the canvas; at document level Typst prints the returned closure
   set-style(line: (mark: (scale: .5)))
 
-  line((0, 0), (0, p), mark: (end: "stealth", fill: black), name: "y-axis")
-  content((rel: (0.1, 0), to: "y-axis.end"), [pressure $p$], anchor: "west")
-  line((0, 0), (V, 0), mark: (end: "stealth", fill: black), name: "x-axis")
-  content((rel: (0.1, 0), to: "x-axis.end"), [volume $V$], anchor: "west")
+  for (end, label) in (((0, p), [pressure $p$]), ((V, 0), [volume $V$])) {
+    line((0, 0), end, mark: (end: "stealth", fill: black), name: "axis")
+    content((rel: (0.1, 0), to: "axis.end"), label, anchor: "west")
+  }
 
   let (p-min, p-max) = (0.2 * p, 0.9 * p)
   let (V-min, V-max) = (0.2 * V, 0.9 * V)
@@ -31,22 +31,16 @@
     content(label-pos, label)
   }
 
+  // cycle states 1-4 and where each number sits relative to its dot
   let points = (
-    (name: "a", pos: (V-min, p-max), label: [1], args: (anchor: "south", padding: (bottom: 5pt))),
-    (name: "b", pos: (V-max, 0.5 * p), label: [2], args: (anchor: "west", padding: (left: 5pt))),
-    (
-      name: "c",
-      pos: (V-max, p-min),
-      label: [3],
-      args: (anchor: "north-west", padding: (left: 5pt)),
-    ),
-    (name: "d", pos: (V-min, 0.45 * p), label: [4], args: (anchor: "east", padding: (right: 5pt))),
+    a: ((V-min, p-max), "south", (bottom: 5pt)),
+    b: ((V-max, 0.5 * p), "west", (left: 5pt)),
+    c: ((V-max, p-min), "north-west", (left: 5pt)),
+    d: ((V-min, 0.45 * p), "east", (right: 5pt)),
   )
-  for point in points {
-    circle(point.pos, radius: 3pt, fill: black, name: point.name)
-  }
-  for point in points {
-    content(point.name, point.label, ..point.args)
+  for (name, (pos, ..)) in points { circle(pos, radius: 3pt, fill: black, name: name) }
+  for (idx, (name, (_, anchor, padding))) in points.pairs().enumerate(start: 1) {
+    content(name, str(idx), anchor: anchor, padding: padding)
   }
 
   let path-style = (

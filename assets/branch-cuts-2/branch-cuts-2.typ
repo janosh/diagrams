@@ -17,7 +17,7 @@
 
   for (sign, color) in ((1, red), (-1, blue)) {
     for cut in (inner-cut, outer-cut) {
-      let points = range(101).map(idx => (1 + idx * 0.08, sign * cut(1 + idx * 0.08)))
+      let points = range(101).map(idx => 1 + idx * 0.08).map(x => (x, sign * cut(x)))
       line(..points, stroke: color + 2pt)
     }
     let anchor = if sign > 0 { "south" } else { "north" }

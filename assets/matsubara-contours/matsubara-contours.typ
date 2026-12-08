@@ -4,7 +4,7 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -35,7 +35,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -81,8 +81,7 @@
 #let thermal-poles(extent, label-x: 0) = {
   // Dots on the imaginary axis at every non-zero Matsubara frequency i omega_n.
   for n in range(-extent, extent + 1).filter(n => n != 0) {
-    let name = "freq-" + str(n)
-    circle((0, n), radius: 0.03, fill: black, name: name)
+    circle((0, n), radius: 0.03, fill: black)
     // 6pt clears the arrowheads on a contour line at label-x
     content((label-x, n), $i omega_#text(size: 0.7em)[#n]$, anchor: "west", padding: 6pt)
   }
@@ -357,7 +356,6 @@ A thermal frequency sum can be rewritten as a contour integral. Follow which sin
 )
 #v(12pt)
 #takeaway[
-  #set text(size: 14pt)
   #align(center)[
     *Bosons:* $omega_n = 2 pi n T$ #h(16pt) *Fermions:* $omega_n = (2n+1) pi T$\
     #v(5pt)

@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: content, grid, line, rect
 
 #set page(width: auto, height: auto, margin: 10pt, fill: none)
@@ -60,32 +60,37 @@
 // CeTZ has no depth buffer, so quads get painted back to front by hand. Their edges double
 // as the surface mesh, which carries the square's grid onto the rolled-up shapes.
 #let draw-tube(axis, tube, u-steps, v-steps, origin) = {
-  let quads = ()
+  let (row, points, quads) = (v-steps + 1, (), ())
+  for iu in range(u-steps + 1) {
+    points += range(row).map(iv => tube-point(axis, tube, iu / u-steps, iv / v-steps))
+  }
+  let depths = points.map(view-depth)
   for iu in range(u-steps) {
     for iv in range(v-steps) {
-      let (u0, u1) = (iu / u-steps, (iu + 1) / u-steps)
-      let (v0, v1) = (iv / v-steps, (iv + 1) / v-steps)
-      let corners = ((u0, v0), (u1, v0), (u1, v1), (u0, v1)).map(((u, v)) => tube-point(
-        axis,
-        tube,
-        u,
-        v,
-      ))
-      let mid = tube-normal(axis, (u0 + u1) / 2, (v0 + v1) / 2)
+      let corner = iu * row + iv
+      let mid = tube-normal(axis, (iu + 0.5) / u-steps, (iv + 0.5) / v-steps)
       let lambert = calc.max(0.0, dot(mid, light))
       // back faces are the inside of the tube, seen through its open rims: shading them
       // down keeps the cylinder from reading as a capped solid
       let lit = if dot(mid, camera) > 0 { 0.45 + 0.55 * lambert } else { 0.3 + 0.2 * lambert }
-      quads.push((
-        corners.map(view-depth).sum() / 4,
-        corners.map(pt => place-at(pt, origin)),
-        surface-fill.darken((1 - lit) * 45%),
-      ))
+      let corners = (corner, corner + row, corner + row + 1, corner + 1)
+      let depth = corners.map(array.at.with(depths)).sum()
+      quads.push((depth, corners, surface-fill.darken((1 - lit) * 45%)))
     }
   }
-  for (_, pts, fill) in quads.sorted(key: quad => quad.first()).rev() {
-    line(..pts, close: true, fill: fill, stroke: mesh-stroke)
+  // One CeTZ content drawable of native polygons: a CeTZ `line` per quad compiles ~4x slower.
+  let surface = ctx => {
+    let pts = util.apply-transform(ctx.transform, ..points.map(pt => place-at(pt, origin)))
+    let (xs, ys, _) = array.zip(..pts)
+    let (x-lo, x-hi, y-lo, y-hi) = (calc.min(..xs), calc.max(..xs), calc.min(..ys), calc.max(..ys))
+    let (mid-x, mid-y) = ((x-lo + x-hi) / 2, (y-lo + y-hi) / 2)
+    let pts = pts.map(((x, y, _)) => ((x - mid-x) * ctx.length, (mid-y - y) * ctx.length))
+    let body = for (_, corners, fill) in quads.sorted(key: quad => quad.first()).rev() {
+      place(polygon(fill: fill, stroke: mesh-stroke, ..corners.map(array.at.with(pts))))
+    }
+    (ctx: ctx, drawables: drawable.content((mid-x, mid-y, 0), x-hi - x-lo, y-hi - y-lo, (), body))
   }
+  (surface,)
 }
 
 // Polyline along a curve on the tube, dropping the stretches turned away from the camera
@@ -148,13 +153,13 @@
 // Draw a tube's mesh, longitudinal seam, and circumferential rims in that order. Each rim is
 // (position along the axis, whether it is drawn in full as an open end facing the camera, where
 // along its visible stretch the arrowhead sits, chosen to keep it clear of the seam).
-#let tube_panel(axis, tube, center_x, mesh, seam_steps, rims) = {
-  let origin = (center_x, 0)
+#let tube-panel(axis, tube, center-x, mesh, seam-steps, rims) = {
+  let origin = (center-x, 0)
   draw-tube(axis, tube, ..mesh, origin)
   draw-visible(
     phase => tube-point(axis, tube, phase, 0.25),
     phase => tube-normal(axis, phase, 0.25),
-    seam_steps,
+    seam-steps,
     origin,
     seam-color + edge-weight,
     arrow: true,
@@ -172,6 +177,14 @@
     )
   }
 }
+
+// The square's edges as (from, to, paint); color pairs the edges that get glued.
+#let square-edges(side) = (
+  ((0, 0), (side, 0), seam-color),
+  ((0, side), (side, side), seam-color),
+  ((0, 0), (0, side), rim-color),
+  ((side, 0), (side, side), rim-color),
+)
 
 #let caption(x, body) = content((x, -2.6), text(size: 14pt, fill: ink, body), anchor: "north")
 
@@ -196,12 +209,7 @@
   }
   // shifting this cell by 2pi in either direction lands on a copy of itself
   rect((0, 0), (cell, cell), fill: seam-color.transparentize(90%), stroke: none)
-  for (from, to, paint) in (
-    ((0, 0), (cell, 0), seam-color),
-    ((0, cell), (cell, cell), seam-color),
-    ((0, 0), (0, cell), rim-color),
-    ((cell, 0), (cell, cell), rim-color),
-  ) { line(from, to, stroke: paint + 1.4pt) }
+  for (from, to, paint) in square-edges(cell) { line(from, to, stroke: paint + 1.4pt) }
   content((cell / 2, -0.22), $2pi$, anchor: "north")
   content((cell + 0.16, cell / 2), $2pi$, anchor: "west")
   caption(0, [plane with $2pi$ periodicity])
@@ -216,13 +224,8 @@
     step: side / 4,
     stroke: rgb("#78828C").lighten(58%) + 0.35pt,
   )
-  // color pairs the edges that get glued, the arrowheads say in which direction
-  for (from, to, paint) in (
-    ((0, 0), (side, 0), seam-color),
-    ((0, side), (side, side), seam-color),
-    ((0, 0), (0, side), rim-color),
-    ((side, 0), (side, side), rim-color),
-  ) {
+  // the arrowheads say in which direction the paired edges get glued
+  for (from, to, paint) in square-edges(side) {
     let at(t) = (
       square-x + from.at(0) + (to.at(0) - from.at(0)) * t,
       -side / 2 + from.at(1) + (to.at(1) - from.at(1)) * t,
@@ -244,7 +247,7 @@
   let cyl-x = 11.3
   // The glued pair is a seam; the two vertical edges are still open rims.
   // the left rim is the open end facing the camera, so it shows in full
-  tube_panel(straight-axis(2.7), .62, cyl-x, (20, 18), 24, ((0.0, true, 0.5), (1.0, false, 0.8)))
+  tube-panel(straight-axis(2.7), .62, cyl-x, (20, 18), 24, ((0.0, true, 0.5), (1.0, false, 0.8)))
   caption(cyl-x, [cylinder])
 
   // === 4. bend it round and glue the rims -> torus ===
@@ -252,7 +255,7 @@
 
   let torus-x = 17.1
   // The seam closes the long way round; the two rims fuse into one short circle.
-  tube_panel(ring-axis(1.32), .5, torus-x, (36, 16), 72, ((.2, false, 0.3),))
+  tube-panel(ring-axis(1.32), .5, torus-x, (36, 16), 72, ((.2, false, 0.3),))
   content((torus-x - 0.1, 1.02), text(fill: seam-color)[$b$], anchor: "south")
   content((torus-x + 1.28, -0.18), text(fill: rim-color)[$a$], anchor: "west")
   caption(torus-x, [torus])

@@ -51,8 +51,9 @@
   cetz.draw.bezier(start, end, bend-point(start, end, bend), mark: mark)
 }
 #let bent-line(start, end, mark: none, bend: 0) = {
-  cetz.draw.line(start, bend-point(start, end, bend))
-  cetz.draw.line(bend-point(start, end, bend), end, mark: mark)
+  let via = bend-point(start, end, bend)
+  cetz.draw.line(start, via)
+  cetz.draw.line(via, end, mark: mark)
 }
 
 #cetz.canvas({
@@ -79,7 +80,7 @@
 
   // the critical path threads every node left to right in one chain
   let chain = ("t0", "p02", "t2in", "pr2", "t2out", "p21", "t1in", "pr1", "t1out", "p16", "t6")
-  for (from, to) in chain.zip(chain.slice(1)) {
+  for (from, to) in chain.windows(2) {
     cetz.draw.line(from + ".right", to + ".left", mark: head)
   }
   // holding places branch off each input transition and rejoin at its output

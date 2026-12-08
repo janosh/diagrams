@@ -7,10 +7,10 @@
 #let precession = 25deg
 #let nutation = 25deg
 #let rotation = 25deg
-#let precession_color = rgb("2563eb")
-#let nutation_color = rgb("c26418")
-#let rotation_color = rgb("138579")
-#let axis_color = rgb("697586")
+#let precession-color = rgb("2563eb")
+#let nutation-color = rgb("c26418")
+#let rotation-color = rgb("138579")
+#let axis-color = rgb("697586")
 #let arrow(color) = (end: "stealth", fill: color, stroke: none, length: 5pt, width: 3.5pt)
 
 #let axis(endpoint, label, anchor, color) = {
@@ -18,9 +18,9 @@
   content(endpoint, text(size: 16pt, fill: color, label), anchor: anchor, padding: 3pt)
 }
 
-#let rotation_angles(angle, label, color, anchors) = {
-  let guide_stroke = (paint: color.transparentize(65%), thickness: 0.5pt, dash: "dashed")
-  arc((0, 0), start: 0deg, stop: 360deg, anchor: "origin", radius: 1, stroke: guide_stroke)
+#let rotation-angles(angle, label, color, anchors) = {
+  let guide-stroke = (paint: color.transparentize(65%), thickness: 0.5pt, dash: "dashed")
+  arc((0, 0), start: 0deg, stop: 360deg, anchor: "origin", radius: 1, stroke: guide-stroke)
   // Coincident axes have no rotation arc; CeTZ rejects equal endpoints.
   if angle == 0deg { return }
   for (stop, anchor) in (90deg, 0deg).zip(anchors) {
@@ -51,34 +51,34 @@
     rotate(x: -70deg)
     rotate(z: -130deg)
     draw.scale(5.6)
-    axis((1, 0, 0), $x$, "north-east", axis_color)
-    axis((0, 1, 0), $y$, "north-west", axis_color)
-    axis((0, 0, 1), $z$, "south", axis_color)
+    axis((1, 0, 0), $x$, "north-east", axis-color)
+    axis((0, 1, 0), $y$, "north-west", axis-color)
+    axis((0, 0, 1), $z$, "south", axis-color)
 
     rotate(z: precession)
-    axis((1, 0, 0), $u$, "north-east", precession_color)
-    axis((0, 1, 0), $v$, "west", precession_color)
-    rotation_angles(precession, $psi$, precession_color, ("north-east", "north-east"))
+    axis((1, 0, 0), $u$, "north-east", precession-color)
+    axis((0, 1, 0), $v$, "west", precession-color)
+    rotation-angles(precession, $psi$, precession-color, ("north-east", "north-east"))
 
     rotate(y: nutation)
-    axis((1, 0, 0), $w$, "north-east", nutation_color)
-    axis((0, 0, 1), $z_1$, "south-east", nutation_color)
+    axis((1, 0, 0), $w$, "north-east", nutation-color)
+    axis((0, 0, 1), $z_1$, "south-east", nutation-color)
     scope({
       // The nutation plane has local x along z, local y along x, local z along y.
       draw.transform(((0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 0), (0, 0, 0, 1)))
-      rotation_angles(nutation, $theta$, nutation_color, ("south-west", "south"))
+      rotation-angles(nutation, $theta$, nutation-color, ("south-west", "south"))
     })
 
     rotate(z: rotation)
-    axis((1, 0, 0), $x_1$, "north", rotation_color)
-    axis((0, 1, 0), $y_1$, "west", rotation_color)
-    rotation_angles(rotation, $phi$, rotation_color, ("west", "north"))
+    axis((1, 0, 0), $x_1$, "north", rotation-color)
+    axis((0, 1, 0), $y_1$, "west", rotation-color)
+    rotation-angles(rotation, $phi$, rotation-color, ("west", "north"))
   })
 
   for (position, color, heading, detail) in (
-    (-4.6, precession_color, [1. Precession $psi$], [Rotate about $z$]),
-    (0, nutation_color, [2. Nutation $theta$], [Tilt about $v$]),
-    (4.6, rotation_color, [3. Spin $phi$], [Rotate about $z_1$]),
+    (-4.6, precession-color, [1. Precession $psi$], [Rotate about $z$]),
+    (0, nutation-color, [2. Nutation $theta$], [Tilt about $v$]),
+    (4.6, rotation-color, [3. Spin $phi$], [Rotate about $z_1$]),
   ) {
     // Shared baselines keep headings level whether or not their symbols have descenders
     content(
@@ -92,7 +92,7 @@
   let footer = [The final basis is $(x_1, y_1, z_1)$. \ Changing the rotation order changes the orientation.]
   content(
     (rel: (0, -0.15), to: "formula.south"),
-    text(size: 14pt, fill: axis_color, align(center, footer)),
+    text(size: 14pt, fill: axis-color, align(center, footer)),
     anchor: "north",
   )
 })

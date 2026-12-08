@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: circle, content, line
 
 #set page(width: auto, height: auto, margin: 8pt, fill: none)
@@ -64,10 +64,7 @@
   let t0 = calc.max(0, (-bb - calc.sqrt(disc)) / (2 * aa))
   let t1 = calc.min(1, (-bb + calc.sqrt(disc)) / (2 * aa))
   if t0 >= t1 { return none }
-  (
-    (p.at(0) + t0 * d.at(0), p.at(1) + t0 * d.at(1)),
-    (p.at(0) + t1 * d.at(0), p.at(1) + t1 * d.at(1)),
-  )
+  (t0, t1).map(t => (p.at(0) + t * d.at(0), p.at(1) + t * d.at(1)))
 }
 
 // Moiré superlattice: AA points satisfy (A_bn^-1 - A_gr^-1) r ∈ Z², so the moiré lattice
@@ -88,12 +85,6 @@
 #assert(calc.abs(calc.norm(..m1) - period) < 1e-9 and calc.abs(m1.at(1)) < 1e-9)
 
 #canvas(length: unit, {
-  // bond segment clipped to the cut-out disk
-  let bond(p, q, col) = {
-    let s = clip(p, q)
-    if s != none { line(..s, stroke: (paint: col, thickness: w-bond * unit, cap: "round")) }
-  }
-
   // soft highlight on the AA-stacked moiré spots (lattice n m1 + m m2)
   let r-glow = 0.34 * period
   let glows = range(-3, 4).map(n => range(-3, 4).map(m => lattice(n, m1, m, m2))).join()
@@ -106,14 +97,26 @@
       (col-glow.transparentize(100%), 100%),
     ))
   }
-  // hBN layer: each bond split into a B half (pink) and an N half (blue)
-  for (p-b, p-n) in honeycomb(a-bn, frame) {
-    let mid = ((p-b.at(0) + p-n.at(0)) / 2, (p-b.at(1) + p-n.at(1)) / 2)
-    bond(p-b, mid, col-b)
-    bond(mid, p-n, col-n)
-  }
-  // graphene layer on top: dark bonds
-  for (p, q) in honeycomb(a-gr, twist + frame) { bond(p, q, ink) }
+  // bonds clipped to the disk: hBN split into B (pink) and N (blue) halves, dark graphene on top,
+  // as one multi-subpath drawable per color since per-element CeTZ overhead dominated ~3000 bonds
+  let hbn = honeycomb(a-bn, frame).map(((p, q)) => (p, add(p, q).map(x => x / 2), q))
+  let bonds = (
+    (col-b, hbn.map(((p, mid, _)) => clip(p, mid))),
+    (col-n, hbn.map(((_, mid, q)) => clip(mid, q))),
+    (ink, honeycomb(a-gr, twist + frame).map(s => clip(..s))),
+  ).map(((col, segs)) => (col, segs.filter(s => s != none)))
+  (
+    ctx => (
+      ctx: ctx,
+      drawables: bonds.map(((col, segs)) => drawable.path(
+        segs.map(s => {
+          let (p, q) = util.apply-transform(ctx.transform, ..s)
+          (p, false, (("l", q),))
+        }),
+        stroke: (paint: col, thickness: w-bond * unit, cap: "round"),
+      )),
+    ),
+  )
   circle((0, 0), radius: radius, stroke: ink + 1.6pt)
 
   // dimension line for the moiré period: extension lines from the two lower AA spot centers

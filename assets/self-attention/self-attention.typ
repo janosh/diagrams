@@ -37,7 +37,7 @@
   content((rel: (0.1, -0.45), to: "output"), align(center)[updated \ embedding], anchor: "north")
 
   // every token takes the same route: input, attention score, weight, product, sum
-  for row in ("1", "j", "n") {
+  for row in rows.map(row => row.id) {
     line("arrow" + row + ".east", "attn" + row, mark: arrow-style)
     line("attn" + row + ".east", "alpha" + row + "j", mark: arrow-style)
     line("alpha" + row + "j.east", "times" + row, mark: arrow-style)

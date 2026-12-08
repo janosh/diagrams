@@ -1,5 +1,5 @@
 #import "@preview/cetz:0.5.3"
-#import cetz.draw: arc, content, get-ctx, line, merge-path, on-layer
+#import cetz.draw: arc, circle, content, get-ctx, line, merge-path, on-layer, rect
 #import cetz.vector: add, angle2, len, scale, sub
 
 // Rope wound around pulleys, after pull-eh's `wind` (MIT, Clemens Koza), which only targets
@@ -42,25 +42,20 @@
 #set page(width: auto, height: auto, margin: 5mm, fill: none)
 #set text(size: 12pt)
 
+// block centered on coord
 #let tackle-block(coord, (w, h), ..args) = {
-  // use the given coord as the center of the rect
-  cetz.draw.rect((rel: (-w / 2, -h / 2), to: coord), (rel: (w, h)), fill: rgb("#cdd3da"), ..args)
+  rect((rel: (-w / 2, -h / 2), to: coord), (rel: (w, h)), fill: rgb("#cdd3da"), ..args)
 }
 #let fixing(coord, len) = {
-  cetz.draw.line(stroke: 3pt, coord, (rel: len, to: coord))
-  cetz.draw.circle(coord, fill: black, radius: 0.2)
+  line(stroke: 3pt, coord, (rel: len, to: coord))
+  circle(coord, fill: black, radius: 0.2)
 }
 
 #let tackle(separated: false) = cetz.canvas({
   let block1 = (4, 5.2)
-  cetz.draw.circle((1, 4), radius: 1, fill: green, stroke: none, name: "pulley1")
-  cetz.draw.circle(
-    (if separated { 3 } else { 1 }, 0),
-    radius: 1,
-    fill: green,
-    stroke: none,
-    name: "pulley2",
-  )
+  for (name, pos) in (("pulley1", (1, 4)), ("pulley2", (if separated { 3 } else { 1 }, 0))) {
+    circle(pos, radius: 1, fill: green, stroke: none, name: name)
+  }
 
   on-layer(1, {
     if separated {

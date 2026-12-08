@@ -5,7 +5,7 @@
 // z1 = e^(2 pi i k1 / 5) cos(z)^(2/5), z2 = e^(2 pi i k2 / 5) sin(z)^(2/5), z = a + i b,
 // projected to R^3 as (Re z1, Re z2, cos(alpha) Im z1 + sin(alpha) Im z2).
 //
-// Hidden surfaces are resolved exactly rather than by a plain depth sort: triangles that
+// Hidden surfaces are resolved rather than by a plain depth sort: triangles that
 // pierce each other are cut along each other's planes, and the depth order of the pieces is
 // corrected wherever pairwise occlusion tests (Newell's plane tests) contradict it.
 // Native Typst polygons are used instead of CeTZ since CeTZ is ~100x slower per element.
@@ -19,7 +19,6 @@
 #let unit = 4.2cm // drawing scale
 #let ring-step = 2 // draw every n-th mesh ring
 #let on-ring(k) = calc.rem(k, ring-step) == 0
-#let mesh-stroke(shade) = (paint: shade.darken(22%), thickness: 0.4pt, cap: "round")
 #let eps = 1e-9
 
 // Complex numbers as (re, im) pairs.
@@ -42,204 +41,187 @@
   (xr, y * calc.cos(pitch) - zr * calc.sin(pitch), y * calc.sin(pitch) + zr * calc.cos(pitch))
 }
 
-#let sub(p, q) = (p.at(0) - q.at(0), p.at(1) - q.at(1), p.at(2) - q.at(2))
 #let dot(p, q) = p.at(0) * q.at(0) + p.at(1) * q.at(1) + p.at(2) * q.at(2)
-#let cross(u, v) = (
-  u.at(1) * v.at(2) - u.at(2) * v.at(1),
-  u.at(2) * v.at(0) - u.at(0) * v.at(2),
-  u.at(0) * v.at(1) - u.at(1) * v.at(0),
-)
-#let normalize(v) = {
-  let n = calc.norm(..v)
-  if n == 0 { (0.0, 0.0, 1.0) } else { v.map(c => c / n) }
+#let cross((ux, uy, uz), (vx, vy, vz)) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
+#let normalize(x, y, z) = {
+  let len = calc.norm(x, y, z)
+  if len == 0 { (0.0, 0.0, 1.0) } else { (x / len, y / len, z / len) }
 }
 #let lerp(p, q, t) = range(3).map(c => p.at(c) + (q.at(c) - p.at(c)) * t)
-#let light = normalize((-0.45, 0.65, 0.62))
-// Plane of a polygon: unit normal facing the viewer (+z) and a point on it.
-#let plane-of(poly) = {
-  let n = normalize(cross(sub(poly.at(1), poly.at(0)), sub(poly.at(2), poly.at(0))))
-  (if n.at(2) < 0 { n.map(c => -c) } else { n }, poly.at(0))
+#let light = normalize(-0.45, 0.65, 0.62)
+// Plane (nx, ny, nz, offset) of a triangle: n . p = offset, unit normal n facing the viewer (+z).
+#let plane-of(((ax, ay, az), (bx, by, bz), (cx, cy, cz))) = {
+  let (nx, ny, nz) = cross((bx - ax, by - ay, bz - az), (cx - ax, cy - ay, cz - az))
+  let len = calc.norm(nx, ny, nz)
+  if len == 0 { return (0.0, 0.0, 1.0, az) }
+  if nz < 0 { len = -len }
+  (nx / len, ny / len, nz / len, (nx * ax + ny * ay + nz * az) / len)
 }
-#let signed-dists(poly, (n, p0)) = {
-  let (nx, ny, nz) = n
-  let offset = nx * p0.at(0) + ny * p0.at(1) + nz * p0.at(2)
-  poly.map(((x, y, z)) => nx * x + ny * y + nz * z - offset)
+#let signed-dists(poly, (nx, ny, nz, offset)) = {
+  let dists = ()
+  for (x, y, z) in poly { dists.push(nx * x + ny * y + nz * z - offset) }
+  dists
 }
+// Whether a polygon has vertices strictly on both sides of a plane, beyond eps.
+#let straddles(d) = calc.min(..d) < -eps and calc.max(..d) > eps
 
-// Split a convex polygon by a plane into its parts with at least 3 vertices. Each polygon carries a flag
-// per edge (edge i runs from vertex i to i + 1) marking mesh lines; new cut edges are unflagged.
+// Split a convex polygon by a plane into its parts with at least 3 vertices. Polygons carry a
+// mesh-line flag per edge (edge i runs from vertex i to i + 1); new cut edges are unflagged.
 #let clip((poly, flags), pl) = {
-  let d = signed-dists(poly, pl)
-  if calc.min(..d) >= -eps or calc.max(..d) <= eps { return ((poly, flags),) }
-  let (front, front-flags, back, back-flags) = ((), (), (), ())
-  let k = poly.len()
-  for i in range(k) {
-    let (p, q, dp, dq, f) = (
-      poly.at(i),
-      poly.at(calc.rem(i + 1, k)),
-      d.at(i),
-      d.at(calc.rem(i + 1, k)),
-      flags.at(i),
-    )
-    let x = if (dp > 0 and dq < 0) or (dp < 0 and dq > 0) { lerp(p, q, dp / (dp - dq)) }
-    if dp >= 0 {
-      front.push(p)
-      front-flags.push((dp > 0 or dq >= 0) and f)
-    }
-    if dp <= 0 {
-      back.push(p)
-      back-flags.push((dp < 0 or dq <= 0) and f)
-    }
-    if x != none {
-      front.push(x)
-      front-flags.push(dp < 0 and f) // entering the front side continues edge p -> q
-      back.push(x)
-      back-flags.push(dp > 0 and f)
+  // Snap near-zero distances so vertices on the plane don't spawn zero-length edges.
+  let d = signed-dists(poly, pl).map(v => if calc.abs(v) <= eps { 0.0 } else { v })
+  if not straddles(d) { return ((poly, flags),) }
+  let (front, back) = ((), ()) // (vertex, flag of the edge it starts)
+  for (i, (p, dp, f)) in poly.zip(d, flags).enumerate() {
+    let (q, dq) = (poly.at(calc.rem(i + 1, poly.len())), d.at(calc.rem(i + 1, poly.len())))
+    if dp >= 0 { front.push((p, (dp > 0 or dq >= 0) and f)) }
+    if dp <= 0 { back.push((p, (dp < 0 or dq <= 0) and f)) }
+    if dp * dq < 0 {
+      let x = lerp(p, q, dp / (dp - dq))
+      front.push((x, dp < 0 and f)) // entering the front side continues edge p -> q
+      back.push((x, dp > 0 and f))
     }
   }
-  ((front, front-flags), (back, back-flags)).filter(part => part.at(0).len() >= 3)
+  (front, back).filter(part => part.len() >= 3).map(part => array.zip(..part))
 }
 
-// Interval covered by a triangle on the line where it crosses another triangle's plane.
-#let crossing-interval(tri, d, dir) = {
+// Interval covered by a triangle straddling a plane on the line where it crosses that plane.
+#let cut-interval(tri, d, dir) = {
   let vals = ()
   for i in range(3) {
     let (p, q, dp, dq) = (tri.at(i), tri.at(calc.rem(i + 1, 3)), d.at(i), d.at(calc.rem(i + 1, 3)))
-    if (dp > 0 and dq < 0) or (dp < 0 and dq > 0) {
-      vals.push(dot(lerp(p, q, dp / (dp - dq)), dir))
-    } else if dp == 0 {
-      vals.push(dot(p, dir))
-    }
+    if dp == 0 { vals.push(dot(p, dir)) }
+    if dp * dq < 0 { vals.push(dot(lerp(p, q, dp / (dp - dq)), dir)) }
   }
-  if vals.len() == 0 { none } else { (calc.min(..vals), calc.max(..vals)) }
+  (calc.min(..vals), calc.max(..vals))
 }
 
-// 2D separating-axis test for convex polygons; touching polygons do not overlap.
-#let overlap-2d(p, q) = {
-  for poly in (p, q) {
-    let k = poly.len()
-    for i in range(k) {
-      let (a, b) = (poly.at(i), poly.at(calc.rem(i + 1, k)))
-      let (ax, ay) = (a.at(1) - b.at(1), b.at(0) - a.at(0))
-      let tol = eps * (calc.abs(ax) + calc.abs(ay))
-      let pp = p.map(v => v.at(0) * ax + v.at(1) * ay)
-      let qq = q.map(v => v.at(0) * ax + v.at(1) * ay)
-      if calc.max(..pp) <= calc.min(..qq) + tol or calc.max(..qq) <= calc.min(..pp) + tol {
-        return false
-      }
+// Edge lines (a, b, c, tol) of a convex polygon: a x + b y + c > tol strictly inside. Degenerate
+// polygons get one line that separates everything, so they overlap nothing.
+#let edge-lines(poly) = {
+  let edges = poly.zip(poly.slice(1) + poly.slice(0, 1))
+  let area = 0.0
+  for ((ax, ay, _), (bx, by, _)) in edges { area += ax * by - bx * ay }
+  if area == 0 { return ((0.0, 0.0, 0.0, 0.0),) }
+  let lines = ()
+  for ((ax, ay, _), (bx, by, _)) in edges {
+    let (ex, ey) = if area > 0 { (bx - ax, by - ay) } else { (ax - bx, ay - by) }
+    lines.push((-ey, ex, ey * ax - ex * ay, eps * (calc.abs(ex) + calc.abs(ey))))
+  }
+  lines
+}
+// Convex polygons p and q (with their edge lines) overlap in 2D, touching ones don't, unless an
+// edge line of one has all vertices of the other outside or on it.
+#let overlap-2d(p, lines-p, q, lines-q) = {
+  for (lines, poly) in ((lines-p, q), (lines-q, p)) {
+    for (a, b, c, tol) in lines {
+      let inside = false
+      for (x, y, _) in poly { inside = inside or a * x + b * y + c > tol }
+      if not inside { return false }
     }
   }
   true
 }
 
-// Uniform 3D grid for finding pairs of polygons whose bounding boxes overlap.
-#let cell = 0.1
-#let bbox(poly) = {
-  let (xs, ys, zs) = (poly.map(p => p.at(0)), poly.map(p => p.at(1)), poly.map(p => p.at(2)))
+// Newell's plane tests on the signed distances dm of m to n's plane and dn of n to m's plane:
+// a polygon behind the other's plane, or with the other in front of its own, goes first, else none.
+#let newell-order(m, n, dm, dn, tol: 1e-7) = {
+  let (m-lo, m-hi, n-lo, n-hi) = (calc.min(..dm), calc.max(..dm), calc.min(..dn), calc.max(..dn))
+  if m-hi <= tol and m-lo < -tol or n-lo >= -tol and n-hi > tol { return (m, n) }
+  if n-hi <= tol and n-lo < -tol or m-lo >= -tol and m-hi > tol { (n, m) }
+}
+
+#let bbox(pts) = {
+  let (xs, ys, zs) = array.zip(..pts)
   (calc.min(..xs), calc.max(..xs), calc.min(..ys), calc.max(..ys), calc.min(..zs), calc.max(..zs))
 }
-#let close-pairs(boxes) = {
+// Pairs of overlapping bounding boxes, found on a uniform 3D grid.
+#let close-pairs(boxes, cell: 0.1) = {
   let ranges = boxes.map(bb => bb.map(v => int(calc.floor(v / cell))))
   let lo = range(3).map(ax => calc.min(..ranges.map(r => r.at(2 * ax))))
   let size = range(3).map(ax => calc.max(..ranges.map(r => r.at(2 * ax + 1))) - lo.at(ax) + 1)
   let grid = range(size.product()).map(_ => ())
-  for (n, r) in ranges.enumerate() {
-    for cx in range(r.at(0), r.at(1) + 1) {
-      for cy in range(r.at(2), r.at(3) + 1) {
-        for cz in range(r.at(4), r.at(5) + 1) {
-          grid
-            .at(((cx - lo.at(0)) * size.at(1) + cy - lo.at(1)) * size.at(2) + cz - lo.at(2))
-            .push(n)
+  for (n, (bb, (rx0, rx1, ry0, ry1, rz0, rz1))) in boxes.zip(ranges).enumerate() {
+    for cx in range(rx0, rx1 + 1) {
+      for cy in range(ry0, ry1 + 1) {
+        for cz in range(rz0, rz1 + 1) {
+          // sorts by x0; flags whether this is the box's first cell along each axis
+          let idx = ((cx - lo.at(0)) * size.at(1) + cy - lo.at(1)) * size.at(2) + cz - lo.at(2)
+          grid.at(idx).push((..bb, n, cx == rx0, cy == ry0, cz == rz0))
         }
       }
     }
   }
   let pairs = ()
-  for (c, members) in grid.enumerate() {
-    if members.len() < 2 { continue }
-    let cz = calc.rem(c, size.at(2)) + lo.at(2)
-    let cy = calc.rem(calc.div-euclid(c, size.at(2)), size.at(1)) + lo.at(1)
-    let cx = calc.div-euclid(c, size.at(2) * size.at(1)) + lo.at(0)
-    for (i, m) in members.enumerate() {
-      let (bm, rm) = (boxes.at(m), ranges.at(m))
-      for n in members.slice(i + 1) {
-        let rn = ranges.at(n)
+  for members in grid {
+    let k = members.len()
+    if k < 2 { continue }
+    // sweep along x: once a box starts right of the current one's end, so do all later ones
+    let sorted = members.sorted()
+    for i in range(k - 1) {
+      let (x0, x1, y0, y1, z0, z1, m, fx, fy, fz) = sorted.at(i)
+      for j in range(i + 1, k) {
+        let (nx0, nx1, ny0, ny1, nz0, nz1, n, nfx, nfy, nfz) = sorted.at(j)
+        if nx0 >= x1 { break }
+        if y0 >= ny1 or ny0 >= y1 or z0 >= nz1 or nz0 >= z1 or x0 >= nx1 { continue }
         // report each pair only in the first cell both share
-        if (
-          calc.max(rm.at(0), rn.at(0)) != cx
-            or calc.max(rm.at(2), rn.at(2)) != cy
-            or calc.max(rm.at(4), rn.at(4)) != cz
-        ) { continue }
-        let bn = boxes.at(n)
-        if (
-          bm.at(1) <= bn.at(0)
-            or bn.at(1) <= bm.at(0)
-            or bm.at(3) <= bn.at(2)
-            or bn.at(3) <= bm.at(2)
-        ) { continue }
-        if bm.at(5) <= bn.at(4) or bn.at(5) <= bm.at(4) { continue }
-        pairs.push((m, n))
+        if (fx or nfx) and (fy or nfy) and (fz or nfz) { pairs.push((m, n)) }
       }
     }
   }
   pairs
 }
 
-#let patch-color(k1, k2) = oklch((62 + 4 * k2) * 1%, 0.17, (k1 * 72 + k2 * 25) * 1deg)
-
-// Parameter grid: each half of the strip a in [0, pi/2] is meshed outward from its singular
-// point with a radial r^1.5 stretch, so cells stay evenly sized after the 2/5 power.
-#let z-grid = (0, 1).map(half => range(n-s + 1).map(i => range(n-t + 1).map(j => {
+// (cos z^(2/5), sin z^(2/5)) on the parameter grid: each half of the strip a in [0, pi/2] is meshed
+// outward from its singular point with a radial r^1.5 stretch, so cells stay evenly sized.
+#let powers = (0, 1).map(half => range(n-s + 1).map(i => range(n-t + 1).map(j => {
   let (s, t) = (i / n-s, 2 * j / n-t - 1)
   let r = calc.pow(calc.max(s, calc.abs(t)), 1.5)
   let a = calc.pi / 4 * s * r
-  (if half == 0 { a } else { calc.pi / 2 - a }, b-max * t * r)
+  let z = (if half == 0 { a } else { calc.pi / 2 - a }, b-max * t * r)
+  (c-pow(c-cos(z), 2 / n-pow), c-pow(c-sin(z), 2 / n-pow))
 })))
 
 // Triangles of all 25 patches: (vertices, color, mesh-line flag per edge).
 #let triangles = {
-  let roots = range(n-pow).map(k => (
-    calc.cos(2 * calc.pi * k / n-pow),
-    calc.sin(2 * calc.pi * k / n-pow),
-  ))
-  let powers = z-grid.map(half => half.map(row => row.map(z => (
-    c-pow(c-cos(z), 2 / n-pow),
-    c-pow(c-sin(z), 2 / n-pow),
-  ))))
+  let roots = range(n-pow).map(k => (calc.cos(k * 360deg / n-pow), calc.sin(k * 360deg / n-pow)))
   let out = ()
-  for k1 in range(n-pow) {
-    for k2 in range(n-pow) {
-      let base = patch-color(k1, k2)
+  for (k1, rot1) in roots.enumerate() {
+    for (k2, rot2) in roots.enumerate() {
+      let base = oklch((62 + 4 * k2) * 1%, 0.17, (k1 * 72 + k2 * 25) * 1deg)
       for half in powers {
-        let pts = half.map(row => row.map(((w1, w2)) => to-view(c-mul(roots.at(k1), w1), c-mul(
-          roots.at(k2),
-          w2,
-        ))))
-        // Lambert shading from vertex normals (averaged over adjacent cells) for smooth gradients
-        let cell-normals = range(n-s).map(i => range(n-t).map(j => normalize(cross(
-          sub(pts.at(i + 1).at(j + 1), pts.at(i).at(j)),
-          sub(pts.at(i).at(j + 1), pts.at(i + 1).at(j)),
-        ))))
-        let lit = range(n-s + 1).map(i => range(n-t + 1).map(j => {
-          let adjacent = ((i - 1, j - 1), (i - 1, j), (i, j - 1), (i, j)).filter(((u, v)) => (
-            u >= 0 and v >= 0 and u < n-s and v < n-t
-          ))
-          let normal = normalize(
-            range(3).map(c => adjacent.map(((u, v)) => cell-normals.at(u).at(v).at(c)).sum()),
-          )
-          calc.abs(dot(normal, light))
-        }))
-        let shade(ids) = base.darken(
-          (1 - (0.35 + 0.65 * ids.map(((u, v)) => lit.at(u).at(v)).sum() / 3)) * 100%,
-        )
+        let pts = half.map(row => row.map(((w1, w2)) => to-view(c-mul(rot1, w1), c-mul(rot2, w2))))
+        // Lambert shading from vertex normals: sums of the adjacent cell normals, with a zero
+        // border so every vertex sums 4. Plain loops beat closures here.
+        let zero = (0.0, 0.0, 0.0)
+        let cell-normals = ((zero,) * (n-t + 2),)
         for i in range(n-s) {
+          let row = (zero,)
           for j in range(n-t) {
-            let (p00, p10, p11, p01) = (
-              pts.at(i).at(j),
-              pts.at(i + 1).at(j),
-              pts.at(i + 1).at(j + 1),
-              pts.at(i).at(j + 1),
-            )
+            let ((ax, ay, az), (bx, by, bz)) = (pts.at(i).at(j), pts.at(i + 1).at(j + 1))
+            let ((cx, cy, cz), (dx, dy, dz)) = (pts.at(i).at(j + 1), pts.at(i + 1).at(j))
+            row.push(normalize(..cross((bx - ax, by - ay, bz - az), (cx - dx, cy - dy, cz - dz))))
+          }
+          cell-normals.push(row + (zero,))
+        }
+        cell-normals.push(cell-normals.first())
+        let lit = ()
+        for (above, below) in cell-normals.zip(cell-normals.slice(1)) {
+          let row = ()
+          for j in range(n-t + 1) {
+            let ((ax, ay, az), (bx, by, bz)) = (above.at(j), above.at(j + 1))
+            let ((cx, cy, cz), (dx, dy, dz)) = (below.at(j), below.at(j + 1))
+            let normal = normalize(ax + bx + cx + dx, ay + by + cy + dy, az + bz + cz + dz)
+            row.push(calc.abs(dot(normal, light)))
+          }
+          lit.push(row)
+        }
+        let shade(lit-sum) = base.darken((1 - (0.35 + 0.65 * lit-sum / 3)) * 100%)
+        for i in range(n-s) {
+          let (row0, row1, lit0, lit1) = (pts.at(i), pts.at(i + 1), lit.at(i), lit.at(i + 1))
+          for j in range(n-t) {
+            let (p00, p01, p10, p11) = (row0.at(j), row0.at(j + 1), row1.at(j), row1.at(j + 1))
+            let (l00, l01, l10, l11) = (lit0.at(j), lit0.at(j + 1), lit1.at(j), lit1.at(j + 1))
             // Mesh lines are iso-a lines where |t| <= s and iso-b lines where s <= |t|; together
             // they form closed rings around the singular point. Flag every ring-step-th ring.
             let (t0, t1) = (calc.abs(j - n-s), calc.abs(j + 1 - n-s))
@@ -247,16 +229,8 @@
             let on-i1 = on-ring(i + 1) and calc.max(t0, t1) <= i + 1
             let on-j = on-ring(t0) and i + 1 <= t0
             let on-j1 = on-ring(t1) and i + 1 <= t1
-            out.push((
-              (p00, p10, p11),
-              shade(((i, j), (i + 1, j), (i + 1, j + 1))),
-              (on-j, on-i1, false),
-            ))
-            out.push((
-              (p00, p11, p01),
-              shade(((i, j), (i + 1, j + 1), (i, j + 1))),
-              (false, on-j1, on-i),
-            ))
+            out.push(((p00, p10, p11), shade(l00 + l10 + l11), (on-j, on-i1, false)))
+            out.push(((p00, p11, p01), shade(l00 + l11 + l01), (false, on-j1, on-i)))
           }
         }
       }
@@ -265,66 +239,84 @@
   out
 }
 
-// Cut each triangle along the planes of the triangles it intersects.
-#let pieces = {
+// Cut each triangle along the planes of the triangles it intersects, then collect Newell's
+// painter-order constraints between pieces of triangles that overlap on screen.
+#let (pieces, constraints) = {
   let tris = triangles.map(t => t.at(0))
   let planes = tris.map(plane-of)
-  let cuts = tris.map(_ => ())
-  for (m, n) in close-pairs(tris.map(bbox)) {
-    let (tm, tn) = (tris.at(m), tris.at(n))
-    let dm = signed-dists(tm, planes.at(n))
-    if calc.min(..dm) >= 0 or calc.max(..dm) <= 0 { continue }
-    let dn = signed-dists(tn, planes.at(m))
-    if calc.min(..dn) >= 0 or calc.max(..dn) <= 0 { continue }
-    // mesh neighbors sharing an edge only touch; a single shared vertex can still pierce
-    if tm.filter(p => tn.any(q => sub(p, q).map(calc.abs).sum() < eps)).len() >= 2 { continue }
-    let dir = cross(planes.at(m).at(0), planes.at(n).at(0))
-    let (im, itv-n) = (crossing-interval(tm, dm, dir), crossing-interval(tn, dn, dir))
-    if im == none or itv-n == none or im.at(1) <= itv-n.at(0) or itv-n.at(1) <= im.at(0) {
-      continue
+  let lines = tris.map(edge-lines)
+  let boxes = tris.map(bbox)
+  let (cuts, overlapping) = (tris.map(_ => ()), ())
+  // Broad phase on mesh quads (triangles 2q, 2q + 1; (q, q) pairs them), then their triangles.
+  // Only pairs overlapping on screen can need a cut or constraint (test inlined for speed).
+  let quad-boxes = tris.chunks(2).map(pair => bbox(pair.join()))
+  for (q, r) in range(quad-boxes.len()).map(q => (q, q)) + close-pairs(quad-boxes) {
+    for (m, n) in ((2 * q, 2 * r), (2 * q, 2 * r + 1), (2 * q + 1, 2 * r), (2 * q + 1, 2 * r + 1)) {
+      if q == r and m >= n { continue }
+      let ((x0, x1, y0, y1, z0, z1), (u0, u1, v0, v1, w0, w1)) = (boxes.at(m), boxes.at(n))
+      if x0 >= u1 or u0 >= x1 or y0 >= v1 or v0 >= y1 or z0 >= w1 or w0 >= z1 { continue }
+      let separated = false
+      for (edges, tri) in ((lines.at(m), tris.at(n)), (lines.at(n), tris.at(m))) {
+        let ((ax, ay, _), (bx, by, _), (cx, cy, _)) = tri
+        for (a, b, c, tol) in edges {
+          if calc.max(a * ax + b * ay, a * bx + b * by, a * cx + b * cy) + c <= tol {
+            separated = true
+            break
+          }
+        }
+        if separated { break }
+      }
+      if separated { continue }
+      let (tm, tn) = (tris.at(m), tris.at(n))
+      let (dm, dn) = (signed-dists(tm, planes.at(n)), signed-dists(tn, planes.at(m)))
+      overlapping.push((m, n, newell-order(m, n, dm, dn)))
+      // like clip, ignore straddles within eps (e.g. vertices shared with the other triangle)
+      if not straddles(dm) or not straddles(dn) { continue }
+      let dir = cross(planes.at(m).slice(0, 3), planes.at(n).slice(0, 3))
+      let ((m-lo, m-hi), (n-lo, n-hi)) = (cut-interval(tm, dm, dir), cut-interval(tn, dn, dir))
+      if m-hi <= n-lo + eps or n-hi <= m-lo + eps { continue } // touching only
+      cuts.at(m).push(planes.at(n))
+      cuts.at(n).push(planes.at(m))
     }
-    cuts.at(m).push(n)
-    cuts.at(n).push(m)
   }
-  let out = ()
+  let (pieces, ids) = ((), ())
   for (m, (tri, shade, flags)) in triangles.enumerate() {
     let parts = ((tri, flags),)
-    for n in cuts.at(m) { parts = parts.map(part => clip(part, planes.at(n))).join() }
-    for (part, part-flags) in parts { out.push((part, shade, planes.at(m), part-flags)) }
+    for plane in cuts.at(m) { parts = parts.map(part => clip(part, plane)).join() }
+    ids.push(range(pieces.len(), pieces.len() + parts.len()))
+    for (part, part-flags) in parts {
+      let part-lines = if parts.len() == 1 { lines.at(m) } else { edge-lines(part) }
+      pieces.push((part, shade, part-flags, part-lines))
+    }
   }
-  out
+  let constraints = ()
+  for (tri-m, tri-n, order) in overlapping {
+    let (ids-m, ids-n) = (ids.at(tri-m), ids.at(tri-n))
+    // uncut triangles were already tested in the cut loop
+    let uncut = ids-m.len() == 1 and ids-n.len() == 1
+    for m in ids-m {
+      for n in ids-n {
+        let ((poly-m, _, _, lines-m), (poly-n, _, _, lines-n)) = (pieces.at(m), pieces.at(n))
+        if not uncut and not overlap-2d(poly-m, lines-m, poly-n, lines-n) { continue }
+        // pieces lie within their triangles, so a triangle-level order holds for them too
+        let pair = if order == none {
+          let (plane-m, plane-n) = (planes.at(tri-m), planes.at(tri-n))
+          newell-order(m, n, signed-dists(poly-m, plane-n), signed-dists(poly-n, plane-m))
+        } else if order.first() == tri-m {
+          (m, n)
+        } else {
+          (n, m)
+        }
+        if pair != none { constraints.push(pair) }
+      }
+    }
+  }
+  (pieces, constraints)
 }
 
-// Painter order. Start from the mean depth and, for every pair of overlapping pieces whose
-// depth ranges overlap, enforce the order given by Newell's plane tests (a piece entirely
-// behind the other's plane, or with the other entirely in front of its own plane, goes first)
-// by relaxing the sort keys until all these constraints hold.
+// Painter order: start from the mean depth and relax the sort keys until all constraints hold.
 #let draw-order = {
-  let polys = pieces.map(p => p.at(0))
-  let planes = pieces.map(p => p.at(2))
-  let tol = 1e-7
-  let constraints = ()
-  for (m, n) in close-pairs(polys.map(bbox)) {
-    let (poly-m, poly-n) = (polys.at(m), polys.at(n))
-    let (dm, dn) = (signed-dists(poly-m, planes.at(n)), signed-dists(poly-n, planes.at(m)))
-    let (dm-lo, dm-hi, dn-lo, dn-hi) = (
-      calc.min(..dm),
-      calc.max(..dm),
-      calc.min(..dn),
-      calc.max(..dn),
-    )
-    let pair = if dm-hi <= tol and dm-lo < -tol or dn-lo >= -tol and dn-hi > tol {
-      (m, n)
-    } else if (
-      dn-hi <= tol and dn-lo < -tol or dm-lo >= -tol and dm-hi > tol
-    ) {
-      (n, m)
-    } else {
-      none
-    }
-    if pair != none and overlap-2d(poly-m, poly-n) { constraints.push(pair) }
-  }
-  let key = polys.map(poly => poly.map(p => p.at(2)).sum() / poly.len())
+  let key = pieces.map(((poly, ..)) => poly.map(p => p.at(2)).sum() / poly.len())
   // a cycle of constraints (cyclic overlap) would never settle, so fail instead of misdrawing
   let settled = false
   for _ in range(100) {
@@ -338,31 +330,21 @@
     }
   }
   assert(settled, message: "painter order did not converge (cyclic overlap)")
-  range(polys.len()).sorted(key: i => key.at(i))
+  key.zip(range(key.len())).sorted().map(((_, i)) => i)
 }
 
 #{
-  let all-pts = pieces.map(p => p.at(0)).join()
-  let (x0, x1) = (calc.min(..all-pts.map(p => p.at(0))), calc.max(..all-pts.map(p => p.at(0))))
-  let (y0, y1) = (calc.min(..all-pts.map(p => p.at(1))), calc.max(..all-pts.map(p => p.at(1))))
+  let (xs, ys, _) = array.zip(..pieces.map(p => p.at(0)).join())
+  let (x0, x1, y0, y1) = (calc.min(..xs), calc.max(..xs), calc.min(..ys), calc.max(..ys))
   box(width: (x1 - x0) * unit, height: (y1 - y0) * unit, {
     for i in draw-order {
-      let (poly, shade, _, flags) = pieces.at(i)
+      let (poly, shade, flags, _) = pieces.at(i)
       let pts = poly.map(p => ((p.at(0) - x0) * unit, (y1 - p.at(1)) * unit))
       // a hairline in the fill color hides antialiasing seams between neighboring polygons
-      place(polygon(
-        fill: shade,
-        stroke: (paint: shade, thickness: 0.3pt, join: "round"),
-        ..pts,
-      ))
-      for (k, flag) in flags.enumerate() {
-        if flag {
-          place(line(
-            start: pts.at(k),
-            end: pts.at(calc.rem(k + 1, pts.len())),
-            stroke: mesh-stroke(shade),
-          ))
-        }
+      place(polygon(fill: shade, stroke: (paint: shade, thickness: 0.3pt, join: "round"), ..pts))
+      for k in range(pts.len()).filter(k => flags.at(k)) {
+        let stroke = (paint: shade.darken(22%), thickness: 0.4pt, cap: "round")
+        place(line(start: pts.at(k), end: pts.at(calc.rem(k + 1, pts.len())), stroke: stroke))
       }
     }
   })

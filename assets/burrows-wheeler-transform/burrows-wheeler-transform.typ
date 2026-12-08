@@ -11,7 +11,7 @@
   range(n-chars).map(shift => (t-str.slice(shift) + t-str.slice(0, shift), shift)).sorted()
 )
 
-#let red-txt(s) = text(fill: rgb("#cc0000"), s)
+#let red-txt(body) = text(fill: rgb("#cc0000"), body)
 #let column(rows) = align(left, rows.join(linebreak()))
 
 // first table highlights the suffix of T starting each sorted rotation, second the last column

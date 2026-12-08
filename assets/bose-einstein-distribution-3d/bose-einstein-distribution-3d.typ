@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw, matrix
+#import "@preview/cetz:0.5.3": canvas, draw, drawable, matrix, util
 #import draw: content, grid, line, set-style, set-transform
 
 #set page(width: auto, height: auto, margin: 18pt, fill: none)
@@ -10,11 +10,11 @@
 #let tick-font-size = 26pt
 #let axis-label-font-size = 36pt
 
-// |n_B(p_0)| = |1 / (e^(p_0) - 1)| at T = 1 for p_0 = x + i y
+// Surface point (x, y, |n_B(p_0)|) with n_B(p_0) = 1 / (e^(p_0) - 1) at T = 1 for p_0 = x + i y
 #let n-b-surface(x-val, y-val) = {
   let denominator = calc.exp(2 * x-val) - 2 * calc.exp(x-val) * calc.cos(y-val * 1rad) + 1
   // Clip the divergent peak at height 2 before taking the inverse square root.
-  calc.pow(calc.max(denominator, 0.25), -0.5)
+  (x-val, y-val, calc.pow(calc.max(denominator, 0.25), -0.5))
 }
 
 // Diverging colormap over heights 0 to 2
@@ -51,29 +51,36 @@
   let x-step = (x-max - x-min) / surface-subdivisions
   let y-step = (y-max - y-min) / surface-subdivisions
   let (depth-x, depth-y, depth-z, ..) = base-transform.at(2)
+  // Grid vertices, flattened y-major, and quads as indices into them.
+  let row = surface-subdivisions + 1
+  let points = ()
+  for y-idx in range(row) {
+    points += range(row).map(x-idx => n-b-surface(x-min + x-idx * x-step, y-min + y-idx * y-step))
+  }
+  let heights = points.map(pt => pt.at(2))
+  let depths = points.map(((x, y, z)) => depth-x * x + depth-y * y + depth-z * z)
   let quads = ()
   for y-idx in range(surface-subdivisions) {
-    let y-bottom = y-min + y-idx * y-step
-    let y-top = y-bottom + y-step
     for x-idx in range(surface-subdivisions) {
-      let x-left = x-min + x-idx * x-step
-      let x-right = x-left + x-step
-      let corners = (
-        (x-left, y-bottom, n-b-surface(x-left, y-bottom)),
-        (x-left, y-top, n-b-surface(x-left, y-top)),
-        (x-right, y-top, n-b-surface(x-right, y-top)),
-        (x-right, y-bottom, n-b-surface(x-right, y-bottom)),
-      )
-      let z-avg = corners.map(corner => corner.at(2)).sum() / 4
-      let depth = (
-        depth-x * (x-left + x-right) / 2 + depth-y * (y-bottom + y-top) / 2 + depth-z * z-avg
-      )
-      quads.push((depth, corners, surface-color(z-avg)))
+      let corner = y-idx * row + x-idx
+      let corners = (corner, corner + row, corner + row + 1, corner + 1)
+      let z-avg = corners.map(array.at.with(heights)).sum() / 4
+      quads.push((corners.map(array.at.with(depths)).sum(), corners, surface-color(z-avg)))
     }
   }
-  for (_, corners, fill) in quads.sorted(key: quad => quad.first()) {
-    line(..corners, fill: fill, stroke: fill + 0.02pt)
+  // One CeTZ content drawable of native polygons: a CeTZ `line` per quad compiles ~20x slower.
+  let surface = ctx => {
+    let pts = util.apply-transform(ctx.transform, ..points)
+    let (xs, ys, _) = array.zip(..pts)
+    let (x-lo, x-hi, y-lo, y-hi) = (calc.min(..xs), calc.max(..xs), calc.min(..ys), calc.max(..ys))
+    let (mid-x, mid-y) = ((x-lo + x-hi) / 2, (y-lo + y-hi) / 2)
+    let pts = pts.map(((x, y, _)) => ((x - mid-x) * ctx.length, (mid-y - y) * ctx.length))
+    let body = for (_, corners, fill) in quads.sorted() {
+      place(polygon(fill: fill, stroke: fill + 0.02pt, ..corners.map(array.at.with(pts))))
+    }
+    (ctx: ctx, drawables: drawable.content((mid-x, mid-y, 0), x-hi - x-lo, y-hi - y-lo, (), body))
   }
+  (surface,)
 
   // Box edges.
   set-style(stroke: black + 0.4pt)

@@ -5,7 +5,7 @@
 #let paragraph-size = 14pt
 #let heading-size = 16pt
 
-#let card_body(title, body, caption) = block(
+#let card-body(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
@@ -36,7 +36,7 @@
       grid(
         columns: ratios.map(ratio => 24pt + available * ratio / ratios.sum()),
         gutter: 12pt,
-        ..row.map(args => card_body(..args)),
+        ..row.map(args => card-body(..args)),
       )
     })
   stack(dir: ttb, spacing: 12pt, ..rows)
@@ -192,7 +192,7 @@
       }
     },
   )
-  draw.content((4, -.8), $(epsilon-mu) \/ (k_"B" T_0)$)
+  content((4, -.8), $(epsilon-mu) \/ (k_"B" T_0)$)
 })
 
 // === 4  The same variable in three formulas ===

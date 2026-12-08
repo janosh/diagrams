@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.5.3": canvas, draw
+#import "@preview/cetz:0.5.3": canvas, draw, drawable
 #import draw: circle, content, group, line, rect, set-origin
 
 // N identical atoms give M = 3N independent scalar oscillators of frequency omega_E.
@@ -10,11 +10,6 @@
 // https://www.physics.usyd.edu.au/~sflammia/Courses/StatMech2020/normal/3/n3.html
 // https://doi.org/10.1002/andp.19123441404
 // https://arxiv.org/abs/1210.3956
-#set page(width: auto, height: auto, margin: 0pt, fill: none)
-#set text(font: "Avenir Next", size: 18pt, fill: rgb("#19304E"))
-#set par(leading: 0.48em)
-#set math.equation(numbering: none)
-
 #let ink = rgb("#19304E")
 #let muted = rgb("#46566C")
 #let blue = rgb("#2864BB")
@@ -26,6 +21,11 @@
 #let teal_fill = rgb("#D8E7E3")
 #let orange_fill = rgb("#EDE1D5")
 #let purple_fill = rgb("#E3DEEA")
+
+#set page(width: auto, height: auto, margin: 0pt, fill: none)
+#set text(font: "Avenir Next", size: 18pt, fill: ink)
+#set par(leading: 0.48em)
+#set math.equation(numbering: none)
 
 // Heat capacity of one mode in units of k_B, x = hbar omega / (k_B T).
 // sinh avoids cancellation at small x; the zero limit is analytic.
@@ -44,27 +44,25 @@
   let upper = calc.min(1 / reduced_temperature, 50)
   let intervals = 400
   let step = upper / intervals
-  let weighted_samples = range(intervals + 1).map(sample_idx => {
-    let position = step * sample_idx
-    let endpoint = sample_idx in (0, intervals)
-    let weight = if endpoint { 1 } else if calc.odd(sample_idx) { 4 } else { 2 }
-    weight * position * position * mode_cv(position)
-  })
-  let integral = weighted_samples.sum() * step / 3
-  3 * calc.pow(reduced_temperature, 3) * integral
+  // Composite Simpson on x^2 mode_cv(x) = (2 h^2 / sinh h)^2 with h = x / 2, inlined for speed.
+  // From x = step on (the integrand vanishes at 0) the weights are 4, 2, ..., 4, 1.
+  let (weighted_sum, value) = (0.0, 0.0)
+  for sample_idx in range(1, intervals + 1) {
+    let half = step * sample_idx / 2
+    value = 2 * half * half / calc.sinh(half)
+    weighted_sum += (2 + 2 * calc.rem(sample_idx, 2)) * value * value
+  }
+  calc.pow(reduced_temperature, 3) * (weighted_sum - value * value) * step
 }
 #let level_probability(level, reduced_temperature) = {
   assert(level >= 0 and reduced_temperature > 0)
   (1 - calc.exp(-1 / reduced_temperature)) * calc.exp(-level / reduced_temperature)
 }
-#let allocations = {
-  let states = ()
-  for first in range(3) {
-    for second in range(3 - first) { states.push((first, second, 2 - first - second)) }
-  }
-  states
-}
-#let label(
+// every way to put q = 2 quanta into M = 3 modes
+#let allocations = (
+  range(3).map(first => range(3 - first).map(second => (first, second, 2 - first - second))).join()
+)
+#let note(
   left,
   top,
   width,
@@ -85,17 +83,19 @@
   anchor: "north-west",
   padding: 0pt,
 )
-#let symbol(center_x, center_y, body, size: 18pt, color: ink) = content(
+#let glyph(center_x, center_y, body, size: 18pt, color: ink) = content(
   (center_x, center_y),
   text(size: size, fill: color, body),
   padding: 0pt,
 )
-#let equation = label.with(size: 24pt, color: ink, centered: true)
-#let segment(start, end, color: guide, thickness: 1pt, dash: "solid") = line(
-  start,
-  end,
+#let equation = note.with(size: 24pt, color: ink, centered: true)
+// Plain strokes and dots as raw drawables skip CeTZ's per-element style resolution and anchors,
+// which dominated the cost of the ~150 small shapes here.
+#let bare(shape) = (ctx => (ctx: ctx, drawables: drawable.apply-transform(ctx.transform, shape)),)
+#let segment(start, end, color: guide, thickness: 1pt, dash: "solid") = bare(drawable.line-strip(
+  (start, end),
   stroke: (paint: color, thickness: thickness, dash: dash),
-)
+))
 #let arrow(start, end, color: ink, both: false) = line(start, end, stroke: 1.5pt + color, mark: (
   start: if both { "stealth" } else { none },
   end: "stealth",
@@ -106,11 +106,8 @@
   segment((center_x - size, center_y), (center_x + size, center_y), thickness: 1.3pt)
   segment((center_x, center_y - size), (center_x, center_y + size), thickness: 1.3pt)
 }
-#let atom(center_x, center_y, radius: 8, color: blue) = circle(
-  (center_x, center_y),
-  radius: radius,
-  fill: color,
-  stroke: none,
+#let atom(center_x, center_y, radius: 8, color: blue) = bare(
+  drawable.ellipse(center_x, center_y, 0, radius, radius, fill: color),
 )
 // Zigzag between on-axis end points, about one tooth per 6pt of length (at least 5) so short
 // springs don't bunch into a scribble.
@@ -133,14 +130,14 @@
       start.at(1) + delta_y * sample_idx / steps + delta_x * wave / distance,
     )
   })
-  line(..points, stroke: thickness + color)
+  bare(drawable.line-strip(points, stroke: thickness + color))
 }
 // Panel background and numbered title; `body` is drawn relative to the panel's top-left corner.
 #let panel(left, top, width, height, number, title, accent, fill, body) = group({
   set-origin((left, top))
   rect((0, 0), (width, height), radius: 12, fill: fill, stroke: none)
   circle((30, 32), radius: 15, fill: accent, stroke: none)
-  symbol(30, 32, text(weight: "bold", fill: white, str(number)))
+  glyph(30, 32, text(weight: "bold", fill: white, str(number)))
   content(
     (56, 34), // Optical centering against the badge.
     block(width: (width - 78) * 1pt, text(size: 23pt, fill: ink, weight: "bold", title)),
@@ -195,8 +192,8 @@
 // Page coordinates: x increases rightward, y downward. Panel bodies are relative to their panel.
 #canvas(length: 1pt, y: -1, {
   rect((0, 0), (1180, 1952), fill: none, stroke: none)
-  label(28, 18, 1124, [Einstein crystal], size: 43pt, color: ink, weight: "bold")
-  label(
+  note(28, 18, 1124, [Einstein crystal], size: 43pt, color: ink, weight: "bold")
+  note(
     30,
     78,
     1110,
@@ -204,7 +201,7 @@
 
   // === Fixed-site model ===
   panel(24, 123, 610, 518, 1, [Interactions → independent springs], blue, blue_fill, {
-    label(
+    note(
       21,
       61,
       567,
@@ -226,9 +223,9 @@
         atom(site_x + offset_x, site_y + offset_y)
       }
     }
-    label(23, 251, 276, size: 16pt)[Cross: fixed site $bold(R)_i$\ Dot: atom at $bold(r)_i$]
+    note(23, 251, 276, size: 16pt)[Cross: fixed site $bold(R)_i$\ Dot: atom at $bold(r)_i$]
     let (axis_x, axis_y) = (453, 231)
-    label(axis_x - 114, axis_y - 131, 240, centered: true, size: 17pt)[One displacement coordinate]
+    note(axis_x - 114, axis_y - 131, 240, centered: true, size: 17pt)[One displacement coordinate]
     arrow((axis_x - 112, axis_y), (axis_x + 127, axis_y), color: guide)
     arrow((axis_x, axis_y), (axis_x, axis_y - 106), color: guide)
     let parabola = range(101).map(sample_idx => {
@@ -239,16 +236,16 @@
     site(axis_x, axis_y - 8)
     circle((axis_x + 53, axis_y - 35), radius: 9, fill: blue, stroke: none, name: "displaced-atom")
     arrow("displaced-atom.west", (rel: (-30, 0)), color: orange)
-    symbol(axis_x + 107, axis_y - 31, $F_u = -kappa u$, size: 17pt, color: orange)
-    symbol(axis_x + 127, axis_y + 18, $u$)
-    symbol(axis_x - 20, axis_y - 90, $V$)
-    label(340, 256, 244, size: 17pt, centered: true)[$bold(u)_i = bold(r)_i - bold(R)_i$]
+    glyph(axis_x + 107, axis_y - 31, $F_u = -kappa u$, size: 17pt, color: orange)
+    glyph(axis_x + 127, axis_y + 18, $u$)
+    glyph(axis_x - 20, axis_y - 90, $V$)
+    note(340, 256, 244, size: 17pt, centered: true)[$bold(u)_i = bold(r)_i - bold(R)_i$]
     equation(
       19,
       291,
       571,
     )[$V_"E" = kappa/2 sum_(i=1)^N |bold(u)_i|^2 quad omega_"E" = sqrt(kappa/m)$]
-    label(
+    note(
       19,
       332,
       566,
@@ -263,12 +260,12 @@
   // === Quantized energy and populations ===
   panel(652, 123, 504, 518, 2, [Heating fills a quantum ladder], orange, orange_fill, {
     equation(22, 58, 458)[$E_n = (n + 1/2) ℏ omega_"E" quad n = 0,1,2,...$]
-    label(187, 103, 115, size: 16pt, color: blue, centered: true)[Cold\ $T = Theta_"E"/4$]
-    label(350, 103, 117, size: 16pt, color: orange, centered: true)[Warm\ $T = 2 Theta_"E"$]
+    note(187, 103, 115, size: 16pt, color: blue, centered: true)[Cold\ $T = Theta_"E"/4$]
+    note(350, 103, 117, size: 16pt, color: orange, centered: true)[Warm\ $T = 2 Theta_"E"$]
     let (ground_y, level_gap) = (274, 29)
     for level in range(5) {
       let level_y = ground_y - level * level_gap
-      symbol(53, level_y, $n = #level$, size: 16pt)
+      glyph(53, level_y, $n = #level$, size: 16pt)
       segment(
         (89, level_y),
         (161, level_y),
@@ -282,14 +279,14 @@
       }
     }
     arrow((169, ground_y), (169, ground_y - level_gap), color: orange, both: true)
-    label(
+    note(
       22,
       293,
       459,
       size: 17pt,
       centered: true,
     )[$P(n) = (1-e^(-x)) e^(-n x)$; bar length = probability.]
-    label(
+    note(
       22,
       326,
       461,
@@ -303,7 +300,7 @@
 
   // === Heat capacity computed from the oscillator spectrum ===
   panel(24, 659, 690, 615, 3, [Why the heat capacity falls on cooling], blue, blue_fill, {
-    label(
+    note(
       20,
       58,
       649,
@@ -316,16 +313,16 @@
     )[$C_V/(3 N k_"B") = (x^2 e^x)/(e^x - 1)^2 quad x = Theta_"E"/T quad Theta_"E" = (ℏ omega_"E")/k_"B"$]
     let (plot_left, plot_bottom, plot_width, plot_height) = (70, 352, 576, 170)
     let plot_top = plot_bottom - plot_height
-    label(20, 148, 210, size: 16pt)[Heat capacity / $3 N k_"B"$]
+    note(20, 148, 210, size: 16pt)[Heat capacity / $3 N k_"B"$]
     for tick in (0, 0.5, 1) {
       let tick_y = plot_bottom - plot_height * tick
       segment((plot_left, tick_y), (plot_left + plot_width, tick_y), dash: "dotted")
-      symbol(plot_left - 19, tick_y, str(tick), size: 16pt)
+      glyph(plot_left - 19, tick_y, str(tick), size: 16pt)
     }
     for tick in (0, 0.5, 1, 1.5, 2) {
       let tick_x = plot_left + plot_width * tick / 2
       segment((tick_x, plot_bottom), (tick_x, plot_bottom + 5))
-      symbol(tick_x, plot_bottom + 19, str(tick), size: 16pt)
+      glyph(tick_x, plot_bottom + 19, str(tick), size: 16pt)
     }
     segment((plot_left, plot_bottom), (plot_left + plot_width, plot_bottom))
     segment((plot_left, plot_bottom), (plot_left, plot_top))
@@ -346,17 +343,17 @@
       thickness: 1.5pt,
       dash: "dashed",
     )
-    label(236, 148, 284, size: 16pt)[Classical Dulong–Petit limit: 1]
+    note(236, 148, 284, size: 16pt)[Classical Dulong–Petit limit: 1]
     for (legend_y, color, name) in (
       (257, blue, [Einstein: one frequency]),
       (300, teal, [Debye: acoustic spectrum]),
     ) {
       // centered on the lowercase letters of the 17pt label, not its baseline
       segment((406, legend_y - 6), (442, legend_y - 6), color: color, thickness: 3pt)
-      label(453, legend_y - 14, 230, size: 17pt, color: color, name)
+      note(453, legend_y - 14, 230, size: 17pt, color: color, name)
     }
-    symbol(355, plot_bottom + 40, $T slash Theta$, size: 17pt)
-    label(
+    glyph(355, plot_bottom + 40, $T slash Theta$, size: 17pt)
+    note(
       19,
       412,
       655,
@@ -370,40 +367,40 @@
 
   // === Local oscillators versus collective normal modes ===
   panel(732, 659, 424, 615, 4, [Real crystals have phonons], teal, teal_fill, {
-    label(20, 59, 381)[Atoms move together. A phonon is one quantum of a collective vibration.]
+    note(20, 59, 381)[Atoms move together. A phonon is one quantum of a collective vibration.]
     let wave_atoms = range(7).map(site_idx => (
       41 + 54 * site_idx,
       155 - 15 * calc.sin(site_idx * calc.pi / 3),
     ))
     for (start, end) in wave_atoms.windows(2) { spring(start, end, color: teal, amplitude: 3) }
     for position in wave_atoms { atom(..position, color: teal, radius: 7) }
-    label(20, 188, 381, size: 16pt, centered: true)[Coupled atoms → many normal-mode frequencies]
+    note(20, 188, 381, size: 16pt, centered: true)[Coupled atoms → many normal-mode frequencies]
     let (einstein_x, debye_x, axis_y) = (44, 259, 327)
     for left in (einstein_x, debye_x) {
       arrow((left, axis_y), (left + 136, axis_y), color: guide)
       arrow((left, axis_y), (left, axis_y - 80), color: guide)
-      symbol(left - 7, axis_y - 95, $g(omega)$, size: 16pt)
-      symbol(left + 139, axis_y + 16, $omega$, size: 16pt)
+      glyph(left - 7, axis_y - 95, $g(omega)$, size: 16pt)
+      glyph(left + 139, axis_y + 16, $omega$, size: 16pt)
     }
     arrow((einstein_x + 61, axis_y), (einstein_x + 61, axis_y - 76), color: blue)
-    symbol(einstein_x + 61, axis_y + 21, $omega_"E"$, size: 16pt, color: blue)
+    glyph(einstein_x + 61, axis_y + 21, $omega_"E"$, size: 16pt, color: blue)
     let spectrum = range(81).map(sample_idx => {
       let fraction = sample_idx / 80
       (debye_x + 106 * fraction, axis_y - 74 * fraction * fraction)
     })
     line(..spectrum, stroke: 2.5pt + teal)
     segment((debye_x + 106, axis_y - 74), (debye_x + 106, axis_y), color: teal, dash: "dotted")
-    symbol(debye_x + 106, axis_y + 21, $omega_"D"$, size: 16pt, color: teal)
-    label(31, 367, 167, size: 16pt, centered: true, color: blue)[One frequency]
-    label(238, 367, 170, size: 16pt, centered: true, color: teal)[Debye: $g(omega) prop omega^2$]
-    label(
+    glyph(debye_x + 106, axis_y + 21, $omega_"D"$, size: 16pt, color: teal)
+    note(31, 367, 167, size: 16pt, centered: true, color: blue)[One frequency]
+    note(238, 367, 170, size: 16pt, centered: true, color: teal)[Debye: $g(omega) prop omega^2$]
+    note(
       19,
       393,
       383,
       size: 16pt,
       centered: true,
     )[Each spectrum contains 3N modes. In 3D, low-frequency acoustic modes give $C_V prop T^3$.]
-    label(19, 436, 383, size: 14pt, centered: true)[Harmonic normal modes remain independent.]
+    note(19, 436, 383, size: 14pt, centered: true)[Harmonic normal modes remain independent.]
     callout(20, 465, 384, teal, [Why soft modes matter])[
       $g(omega) dif omega$ counts modes in a frequency interval. Soft acoustic modes remain easy to excite as the solid cools, giving $C_V prop T^3$ at low $T$. $omega_"D"$ sets the cutoff, with $Theta_"D" = ℏ omega_"D" / k_"B"$.
     ]
@@ -411,7 +408,7 @@
 
   // === Exact, enumerable microstates ===
   panel(24, 1292, 430, 555, 5, [Count states to get entropy], orange, orange_fill, {
-    label(20, 62, 389)[One atom: M = 3 modes, q = 2 quanta.\ Six allocations have the same energy.]
+    note(20, 62, 389)[One atom: M = 3 modes, q = 2 quanta.\ Six allocations have the same energy.]
     for (state_idx, state) in allocations.enumerate() {
       let center_x = 80 + 126 * calc.rem(state_idx, 3)
       let baseline = 172 + 84 * calc.floor(state_idx / 3)
@@ -428,7 +425,7 @@
           atom(mode_x, baseline - 9 - quantum_idx * 16, radius: 6, color: orange)
         }
       }
-      symbol(center_x, baseline + 17, [#state.at(0), #state.at(1), #state.at(2)], size: 16pt)
+      glyph(center_x, baseline + 17, state.map(str).join(", "), size: 16pt)
     }
     equation(19, 298, 390)[$Omega(M, q) = binom(q+M-1, q)$]
     equation(19, 347, 390, color: orange)[$S = k_"B" ln Omega quad M = 3N$]
@@ -439,16 +436,16 @@
 
   // === Classical free-energy application ===
   panel(472, 1292, 684, 555, 6, [A reference for solid free energies], purple, purple_fill, {
-    label(21, 62, 641)[Classical Frenkel–Ladd integration · Helmholtz free energy $F = U - T S$]
+    note(21, 62, 641)[Classical Frenkel–Ladd integration · Helmholtz free energy $F = U - T S$]
     let cell_y = 170
     for (center_x, coupling, name) in (
       (96, 0, [Springs only]),
       (335, 0.5, [Blend]),
       (583, 1, [Real interactions]),
     ) {
-      symbol(center_x, cell_y - 55, $lambda = #coupling$, size: 17pt, color: purple)
+      glyph(center_x, cell_y - 55, $lambda = #coupling$, size: 17pt, color: purple)
       reference_cell(center_x, cell_y, coupling)
-      label(center_x - 84, cell_y + 39, 168, name, size: 17pt, centered: true)
+      note(center_x - 84, cell_y + 39, 168, name, size: 17pt, centered: true)
     }
     for (start_x, end_x) in ((160, 266), (400, 511)) {
       arrow((start_x, cell_y - 2), (end_x, cell_y - 2), color: purple)
@@ -461,7 +458,7 @@
       size: 25pt,
       color: purple,
     )[$F_"real" - F_"E" = integral_0^1 chevron.l V_"real" - V_"E" chevron.r_lambda dif lambda$]
-    label(
+    note(
       21,
       332,
       641,
@@ -472,14 +469,14 @@
     ]
   })
 
-  label(
+  note(
     30,
     1868,
     1118,
     size: 17pt,
     color: ink,
   )[*Symbols:* $T$ temperature · $k_"B"$ Boltzmann constant · $ℏ$ reduced Planck constant · $C_V$ heat capacity at fixed volume · $g(omega)$ mode density.]
-  label(
+  note(
     30,
     1910,
     1118,

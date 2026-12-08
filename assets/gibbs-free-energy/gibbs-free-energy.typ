@@ -77,7 +77,8 @@
         (x => 20 - x * .05, rgb("#008580") + 2pt, [Gibbs energy $Delta G$]),
         (x => 0, (paint: gray, dash: "dashed"), none),
       ) {
-        plot.add(style: (stroke: stroke), domain: (0, 600), func, label: label)
+        // straight lines need only their endpoints
+        plot.add(style: (stroke: stroke), domain: (0, 600), samples: 2, func, label: label)
       }
     },
   )

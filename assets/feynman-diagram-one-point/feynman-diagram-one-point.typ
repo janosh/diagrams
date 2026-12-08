@@ -23,9 +23,7 @@
   for (idx, fraction) in ((2, 0.125), (3, 0.375), (4, 0.625), (1, 0.875)) {
     let turn = fraction * 360deg
     // trail the label a few degrees behind its arrowhead
-    let lag = turn - 3deg
-    let offset = ((0.6 * radius) * calc.cos(lag), (0.6 * radius) * calc.sin(lag))
-    content((rel: offset, to: "loop"), $p_#idx$)
+    content((rel: (turn - 3deg, 0.6 * radius), to: "loop"), $p_#idx$)
     // Tip at `turn`, aimed along the chord the head covers (length .15 * scale .7 on
     // radius 1.2 spans ~5deg), i.e. the tangent 2.5deg back, so it hugs the circle.
     mark(

@@ -9,10 +9,6 @@
   stroke: 0.5pt,
 )
 #let edge-style = (stroke: 0.5pt)
-#let red-arrow-style = (
-  mark: (end: "stealth", fill: red, scale: 0.65),
-  stroke: red + 1.2pt,
-)
 
 #canvas({
   let blue-fill = rgb("#7a7aff")
@@ -22,7 +18,8 @@
   let red-path-arrow(from, to) = line(
     (rel: (0.18, 0), to: mix(from, to, 0.3)),
     (rel: (0.18, 0), to: mix(from, to, 0.78)),
-    ..red-arrow-style,
+    mark: (end: "stealth", fill: red, scale: 0.65),
+    stroke: red + 1.2pt,
   )
 
   let node-box(position, body, name) = content(
@@ -61,7 +58,7 @@
         )
       }
     })
-    rect(box-name + ".north-west", box-name + ".south-east", stroke: 0.5pt, fill: none, radius: 3pt)
+    rect(box-name + ".north-west", box-name + ".south-east", stroke: 0.5pt, radius: 3pt)
   }
 
   draw-tree(

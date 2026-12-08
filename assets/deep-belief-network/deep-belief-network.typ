@@ -15,7 +15,8 @@
       line((upper * gap, top - radius), (lower * gap, mid + radius), stroke: rgb("#60768c") + 0.8pt)
       // end on each node's rim along the edge so the three heads per node fan out instead of stacking
       let (dx, dy) = ((lower - upper) * gap, bottom - mid)
-      let (ux, uy) = (dx / calc.norm(dx, dy) * radius, dy / calc.norm(dx, dy) * radius)
+      let length = calc.norm(dx, dy)
+      let (ux, uy) = (dx / length * radius, dy / length * radius)
       line(
         (upper * gap + ux, mid + uy),
         (lower * gap - ux, bottom - uy),

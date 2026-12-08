@@ -1,6 +1,3 @@
-#import "@preview/cetz:0.5.3": canvas, draw
-#import draw: content, rect
-
 #set page(width: auto, height: auto, margin: 15pt, fill: none)
 #set text(size: 12pt)
 
@@ -184,62 +181,62 @@
   ]
 }
 
-#canvas({
-  let cell-size = 3.25
-  let lanthanide-gap = 2.5 // extra gap above the f-block rows (periods 8 and 9)
-  let pos(group, period) = (
-    (group - 1) * cell-size,
-    -(period - 1) * cell-size - if period > 7 { lanthanide-gap } else { 0 },
-  )
-
-  for (period, row) in elements.enumerate(start: 1) {
-    for (group, data) in row.enumerate(start: 1) {
-      if data != none { content(pos(group, period), element(..data.slice(0, 4), fill: data.at(4))) }
-    }
-  }
-
-  // The f-block rows hang below the main table, starting under group 3
-  for (period, series) in ((8, lanthanides), (9, actinides)) {
-    for (idx, data) in series.enumerate() {
-      content(pos(idx + 3, period), element(..data, fill: colors.lanthanide))
-    }
-  }
-
-  for period in range(1, 8) {
-    content((rel: (-cell-size * 0.6, 0), to: pos(1, period)), text(
-      size: 16pt,
-      weight: "bold",
-    )[#period])
-  }
-
-  // Group labels sit above the first element in each column
-  let groups = "IA IIA IIIB IVB VB VIB VIIB VIIIB VIIIB VIIIB IB IIB IIIA IVA VA VIA VIIA VIIIA".split()
-  for (num, label) in groups.enumerate(start: 1) {
-    let first-period = if num in (1, 18) { 1 } else if num <= 2 or num >= 13 { 2 } else { 4 }
-    content((rel: (0, cell-size * 0.7), to: pos(num, first-period)), box(width: 3cm)[
-      #text(size: 14pt, weight: "bold")[#num #h(1fr) #label]
-    ])
-  }
-
-  let (legend-x, legend-y) = (-0.5 * cell-size, -6.8 * cell-size)
-  for (idx, (label, color)) in (
-    ("Alkali Metal", colors.alkali-metal),
-    ("Alkaline Earth Metal", colors.alkaline-earth),
-    ("Transition/Other Metal", colors.metal),
-    ("Metalloid", colors.metalloid),
-    ("Nonmetal", colors.nonmetal),
-    ("Halogen", colors.halogen),
-    ("Noble Gas", colors.noble-gas),
-    ("Lanthanide & Actinide", colors.lanthanide),
-  ).enumerate() {
-    rect((legend-x, legend-y - idx), (rel: (0.8, -0.8)), fill: color, stroke: 0.7pt, name: "swatch")
-    content((rel: (0.2, 0), to: "swatch.east"), text(size: 14pt, label), anchor: "west")
-  }
-
+// Items (x, y, body) centered at cm positions with y up, placed natively since per-element CeTZ
+// overhead would dominate the compile time.
+#let cell-size = 3.25
+#let lanthanide-gap = 2.5 // extra gap above the f-block rows (periods 8 and 9)
+#let pos(group, period) = (
+  (group - 1) * cell-size,
+  -(period - 1) * cell-size - if period > 7 { lanthanide-gap } else { 0 },
+)
+#let items = (
   // Element key
-  content((12, -4), element("Z", "mass", text("Symbol", size: 22pt), "Name"), name: "key")
-  content((rel: (4.5, 0), to: "key"), text(size: 18pt)[
-    black: natural\
-    #text(fill: colors.synthetic)[gray: man-made]
-  ])
-})
+  (12, -4, element("Z", "mass", text("Symbol", size: 22pt), "Name")),
+  (16.5, -4, text(size: 18pt)[black: natural\ #text(fill: colors.synthetic)[gray: man-made]]),
+  ..for (period, row) in elements.enumerate(start: 1) {
+    for (group, data) in row.enumerate(start: 1) {
+      if data != none { ((..pos(group, period), element(..data.slice(0, 4), fill: data.at(4))),) }
+    }
+  },
+  // The f-block rows hang below the main table, starting under group 3
+  ..for (period, series) in ((8, lanthanides), (9, actinides)) {
+    for (idx, data) in series.enumerate() {
+      ((..pos(idx + 3, period), element(..data, fill: colors.lanthanide)),)
+    }
+  },
+  ..range(1, 8).map(period => (..pos(0.4, period), text(size: 16pt, weight: "bold")[#period])),
+)
+// Group labels sit above the first element in each column
+#let groups = "IA IIA IIIB IVB VB VIB VIIB VIIIB VIIIB VIIIB IB IIB IIIA IVA VA VIA VIIA VIIIA".split()
+#for (num, group) in groups.enumerate(start: 1) {
+  let first-period = if num in (1, 18) { 1 } else if num <= 2 or num >= 13 { 2 } else { 4 }
+  let heading = box(width: 3cm, text(size: 14pt, weight: "bold")[#num #h(1fr) #group])
+  items.push((..pos(num, first-period - 0.7), heading))
+}
+// Legend labels sit left-aligned in a box wider than any of them.
+#let (legend-x, legend-y) = (-0.5 * cell-size, -6.8 * cell-size)
+#for (idx, (name, color)) in (
+  ("Alkali Metal", colors.alkali-metal),
+  ("Alkaline Earth Metal", colors.alkaline-earth),
+  ("Transition/Other Metal", colors.metal),
+  ("Metalloid", colors.metalloid),
+  ("Nonmetal", colors.nonmetal),
+  ("Halogen", colors.halogen),
+  ("Noble Gas", colors.noble-gas),
+  ("Lanthanide & Actinide", colors.lanthanide),
+).enumerate() {
+  let y = legend-y - idx - 0.4
+  items.push((legend-x + 0.4, y, rect(width: 0.8cm, height: 0.8cm, fill: color, stroke: 0.7pt)))
+  items.push((legend-x + 5, y, box(width: 8cm, text(size: 14pt, name))))
+}
+#context {
+  let boxes = items.map(((x, y, body)) => {
+    let (width, height) = measure(body)
+    (x * 1cm - width / 2, -y * 1cm - height / 2, x * 1cm + width / 2, -y * 1cm + height / 2, body)
+  })
+  let (lefts, tops, rights, bottoms, _) = array.zip(..boxes)
+  let (min-x, min-y) = (calc.min(..lefts), calc.min(..tops))
+  box(width: calc.max(..rights) - min-x, height: calc.max(..bottoms) - min-y, {
+    for (left, top, .., body) in boxes { place(dx: left - min-x, dy: top - min-y, body) }
+  })
+}

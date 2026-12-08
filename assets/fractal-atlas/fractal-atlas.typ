@@ -1,4 +1,3 @@
-#import "@preview/cetz:0.5.3": canvas, draw
 #let label-size = 12pt
 #let paragraph-size = 14pt
 #let heading-size = 16pt
@@ -94,23 +93,16 @@
       }
     }
 
-    // Fit the path's bounds to the panel while preserving its aspect ratio.
+    // Fit the path's bounds to the panel while preserving its aspect ratio. Native curves, since
+    // laying out thousands of CeTZ segments takes seconds.
     let (xs, ys) = (points.map(point => point.at(0)), points.map(point => point.at(1)))
-    let (x-min, y-min) = (calc.min(..xs), calc.min(..ys))
-    let span = calc.max(calc.max(..xs) - x-min, calc.max(..ys) - y-min, 1.0)
-    let shift(point) = (point.at(0) - x-min, point.at(1) - y-min)
+    let (x-min, y-max) = (calc.min(..xs), calc.max(..ys))
+    let unit = panel-size / calc.max(calc.max(..xs) - x-min, y-max - calc.min(..ys), 1.0)
+    let (first, ..rest) = points.map(((x, y)) => ((x - x-min) * unit, (y-max - y) * unit))
     // Early stages read thicker; dense stages stay fine.
     let thickness = calc.max(0.45pt, calc.min(0.75pt, 3.2pt / calc.sqrt(points.len() - 1)))
-    canvas(length: panel-size / span, {
-      for (start, end) in points.zip(points.slice(1)) {
-        draw.line(shift(start), shift(end), stroke: (
-          paint: black,
-          thickness: thickness,
-          join: "round",
-          cap: "round",
-        ))
-      }
-    })
+    let stroke = (paint: black, thickness: thickness, join: "round", cap: "round")
+    curve(stroke: stroke, curve.move(first), ..rest.map(curve.line))
   }
 
   stage-panels(panel-size, stages, draw-stage)
@@ -147,31 +139,29 @@
 #let figure-4 = [
   #let panel-size = 3.5cm
 
-  // Subdivide a square into 3×3 cells, drop the center, and recurse until unit cells.
-  #let carpet(size, origin-x: 0.0, origin-y: 0.0) = {
-    if size == 1 {
-      // Stroking with the fill color closes antialiasing seams between adjacent cells.
-      draw.rect(
-        (origin-x, origin-y),
-        (origin-x + 1.0, origin-y + 1.0),
-        stroke: black + 0.3pt,
-        fill: black,
-      )
-    } else {
-      let third = calc.floor(size / 3)
-      for column in range(3) {
-        for row in range(3) {
-          if column != 1 or row != 1 {
-            carpet(third, origin-x: origin-x + column * third, origin-y: origin-y + row * third)
-          }
-        }
+  // Holes as (x, y, side): cut out the center of a 3×3 split and recurse into the other eight.
+  #let carpet-holes(size, x, y) = {
+    let third = calc.quo(size, 3)
+    ((x + third, y + third, third),)
+    if third > 1 {
+      for idx in range(9).filter(idx => idx != 4) {
+        carpet-holes(third, x + calc.rem(idx, 3) * third, y + calc.quo(idx, 3) * third)
       }
     }
   }
 
+  // The square minus its holes under the even-odd rule, one native curve since thousands of CeTZ
+  // cells are slow to lay out. The black stroke trims each hole by 0.15pt per side so the finest
+  // walls keep a visible weight.
   #let draw-stage(order) = {
     let size = calc.pow(3, order)
-    canvas(length: panel-size / size, carpet(size))
+    let unit = panel-size / size
+    let squares = ((0, 0, size), ..carpet-holes(size, 0, 0)).map(((x, y, side)) => {
+      let (left, top, right, bottom) = (x, y, x + side, y + side).map(value => value * unit)
+      let corners = ((right, top), (right, bottom), (left, bottom))
+      (curve.move((left, top)), ..corners.map(curve.line), curve.close(mode: "straight"))
+    })
+    curve(fill: black, fill-rule: "even-odd", stroke: black + 0.3pt, ..squares.flatten())
   }
 
   #stage-panels(panel-size, (2, 3, 4), draw-stage)
@@ -221,15 +211,10 @@
     // Taper dots as stages get denser, but never below ~1pt wide on the page.
     let radius = calc.max(0.32 / calc.sqrt(points.len()), 0.5pt / (panel-size / span))
     // Include the dot radius in the fitted bounds so the outermost dots remain visible.
-    canvas(length: panel-size / calc.max(width + 2 * radius, height + 2 * radius, 1.0), {
-      for (x-pos, y-pos) in points {
-        draw.circle(
-          (x-pos - x-min + radius, y-pos - y-min + radius),
-          radius: radius,
-          fill: blue.darken(5%),
-          stroke: none,
-        )
-      }
+    let unit = panel-size / calc.max(width + 2 * radius, height + 2 * radius, 1.0)
+    let dot = circle(radius: radius * unit, fill: blue.darken(5%))
+    block(width: (width + 2 * radius) * unit, height: (height + 2 * radius) * unit, {
+      for (x, y) in points { place(dx: (x - x-min) * unit, dy: (y-min + height - y) * unit, dot) }
     })
   }
 

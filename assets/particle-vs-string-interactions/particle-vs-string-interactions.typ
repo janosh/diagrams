@@ -31,11 +31,11 @@
 #let bez-at(pts, t) = {
   let (p0, p1, p2, p3) = pts
   let u = 1 - t
-  range(2).map(k => (
-    u * u * u * p0.at(k)
-      + 3 * u * u * t * p1.at(k)
-      + 3 * u * t * t * p2.at(k)
-      + t * t * t * p3.at(k)
+  range(2).map(axis => (
+    u * u * u * p0.at(axis)
+      + 3 * u * u * t * p1.at(axis)
+      + 3 * u * t * t * p2.at(axis)
+      + t * t * t * p3.at(axis)
   ))
 }
 // height of a curve at x by bisection over t in [lo, hi], along which x increases or decreases
@@ -48,10 +48,10 @@
   bez-at(pts, lo).at(1)
 }
 
-// points on an axis-aligned ellipse from angle a to b (degrees)
-#let ellipse-pts(center, rx, ry, a, b, n: 24) = range(n + 1).map(i => {
-  let t = (a + (b - a) * i / n) * 1deg
-  (center.at(0) + rx * calc.cos(t), center.at(1) + ry * calc.sin(t))
+// points on an axis-aligned ellipse between two angles (degrees)
+#let ellipse-pts(center, rx, ry, start, stop, segments: 24) = range(segments + 1).map(idx => {
+  let angle = (start + (stop - start) * idx / segments) * 1deg
+  (center.at(0) + rx * calc.cos(angle), center.at(1) + ry * calc.sin(angle))
 })
 // a loop of string on the worldsheet: near (left) half solid, far half dashed
 #let slice(center, ry, rx-per-ry: rx0 / ry0) = {
@@ -64,12 +64,12 @@
   ))
 }
 
-#canvas(length: 1cm, {
-  // ---------- strings: pair of pants, viewed slightly from the right ----------
+#canvas({
+  // === strings: pair of pants, viewed slightly from the right ===
   let (top, bot) = ((len, spread), (len, -spread))
 
   // tube interiors seen through the outgoing openings
-  for c in (top, bot) { circle(c, radius: (rx1, ry1), fill: interior, stroke: none) }
+  for center in (top, bot) { circle(center, radius: (rx1, ry1), fill: interior, stroke: none) }
 
   // outer surface: near (left) halves of every rim bound it
   merge-path(fill: surface, stroke: none, close: true, {
@@ -100,24 +100,24 @@
     thickness: .8pt,
     dash: (2pt, 2pt),
   ))
-  for c in (top, bot) { circle(c, radius: (rx1, ry1), stroke: edge) } // we look into the openings
+  for center in (top, bot) { circle(center, radius: (rx1, ry1), stroke: edge) } // we look into the openings
 
   content((-.35, spread + .45), [strings], anchor: "west")
   content((len * .32, y-at(outer-bot, len * .45) - .2), [worldsheet], anchor: "north")
 
-  // ---------- particles: cubic vertex, aligned with the string's split ----------
+  // === particles: cubic vertex, aligned with the string's split ===
   let y0 = 2 * spread + ry1 + .85 // vertical position of the particle panel
-  let v = (x-pinch, y0)
+  let vertex = (x-pinch, y0)
   line((x-pinch, y0 - .25), (x-pinch, y-at(outer-top, x-pinch) + .15), stroke: (
     paint: ink.transparentize(60%),
     thickness: .6pt,
     dash: "dotted",
   ))
-  line((-.3, y0), v, stroke: ink + 1.6pt)
-  for dy in (spread, -spread) { line(v, (len + .1, y0 + dy), stroke: ink + 1.6pt) }
-  circle(v, radius: .08, fill: ink, stroke: none)
+  line((-.3, y0), vertex, stroke: ink + 1.6pt)
+  for dy in (spread, -spread) { line(vertex, (len + .1, y0 + dy), stroke: ink + 1.6pt) }
+  circle(vertex, radius: .08, fill: ink, stroke: none)
   content((len * .4, y0), [worldline], anchor: "north", padding: (top: 6pt))
-  content(v, [vertex], anchor: "south-east", padding: 6pt)
+  content(vertex, [vertex], anchor: "south-east", padding: 6pt)
 
   content((-.35, y0 + spread + .05), [particles], anchor: "west")
 })
