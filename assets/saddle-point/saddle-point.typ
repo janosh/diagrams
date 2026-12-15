@@ -28,10 +28,9 @@
 // Same canvas as plotsy-3d's `plot-3d-surface`, with an explicit scale since its default
 // (1, 1, 0.5) renders ~12x too large.
 #context canvas({
-  import draw: *
   let size = text.size.pt()
-  set-transform(matrix.transform-rotate-dir((-2, 2, 4), (0, -1, 0)))
-  scale(x: 0.1 * size, y: 0.06 * size, z: 0.03 * size)
+  draw.set-transform(matrix.transform-rotate-dir((-2, 2, 4), (0, -1, 0)))
+  draw.scale(x: 0.1 * size, y: 0.06 * size, z: 0.03 * size)
   let bounds = (axis-low: (-2, -2, -4), axis-high: (2, 2, 4))
   render-rear-axis(..bounds, axis-step: (1, 1, 2), axis-text-size: 0.5em, axis-text-offset: 0.075)
   (surface,)

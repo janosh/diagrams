@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto, snapshot } from '$app/navigation'
-  import { DiagramCard, diagrams, source_langs, tags } from '#lib'
+  import { diagrams, source_langs, tags } from '#lib'
+  import DiagramCard from '#lib/DiagramCard.svelte'
   import { gallery_batch_size, gallery_count_for } from '#lib/gallery.js'
   import { filters } from '#lib/state.svelte.js'
   import index_page_png from '#assets/index-page-2026-07-26.png'
@@ -95,9 +96,10 @@
     const current = shown.findIndex((diagram) => diagram.slug === active_slug)
     if (event.key === `Enter`) {
       // Focused links keep native Enter and modifier-click behavior.
-      if (!card_link && current !== -1) {
+      const selected = shown[current]
+      if (!card_link && selected) {
         event.preventDefault()
-        goto(filters.url_for(shown[current].slug))
+        goto(filters.url_for(selected.slug))
       }
       return
     }
@@ -111,7 +113,7 @@
     if (to === undefined) return
     event.preventDefault()
     if (to >= visible_count) visible_count = gallery_count_for(to + 1, count)
-    active_slug = to >= 0 ? shown[to].slug : undefined // Escape (-1) clears the selection
+    active_slug = shown[to]?.slug // Escape (-1) clears the selection
     // wait for the active class to apply before scrolling the selected card into view
     await tick()
     if (active_slug) {
@@ -136,8 +138,7 @@
   onkeydown={handle_keydown}
   onpointerdown={cancel_restoration}
   onwheel={cancel_restoration}
-  ontouchstart={cancel_restoration}
-/>
+  ontouchstart={cancel_restoration} />
 
 <h1>Scientific Diagrams</h1>
 <p>
@@ -172,8 +173,7 @@
     role="status"
     aria-live="polite"
     aria-atomic="true"
-    style="color: var(--text-secondary)"
-  >
+    style="color: var(--text-secondary)">
     {filters.filtered.length} match{filters.filtered.length != 1 ? `es` : ``}
   </span>
   <input
@@ -181,30 +181,29 @@
     aria-label="Search diagrams"
     bind:this={search_input}
     bind:value={filters.search}
-    placeholder="Search..."
-  />
+    placeholder="Search..." />
   <MultiSelect
     input_props={{ 'aria-label': `Filter by tag` }}
     options={tags}
     placeholder="Filter by tag..."
     bind:value={filters.tags}
-    style="max-width: 34rem; --sms-bg: var(--input-bg); --sms-options-bg: var(--page-bg); --sms-border: 0.5px solid var(--border); --sms-focus-border: var(--sms-border)"
-  >
+    style="max-width: 34rem; --sms-bg: var(--input-bg); --sms-options-bg: var(--page-bg); --sms-border: 0.5px solid var(--border); --sms-focus-border: var(--sms-border)">
     {#snippet option({ option })}
       <span style="display: flex; justify-content: space-between; gap: 5pt; width: 100%">
         {option}
-        <span title="Matching diagrams after adding this tag"
-          >{filters.tag_counts.get(option)}</span
-        >
+        <span title="Matching diagrams after adding this tag">
+          {filters.tag_counts.get(option)}
+        </span>
       </span>
     {/snippet}
     {#snippet after_input()}
       {#if filters.tags.length > 1}
         <span role="group" aria-label="Match selected tags" style="margin-inline: 2pt">
           {#each [`all`, `any`] as value (value)}
-            <label
-              ><input type="radio" bind:group={filters.tag_mode} {value} /> {value}</label
-            >
+            <label>
+              <input type="radio" bind:group={filters.tag_mode} {value} />
+              {value}
+            </label>
           {/each}
         </span>
       {/if}
@@ -215,8 +214,7 @@
 <div
   class="gallery"
   bind:this={gallery}
-  {@attach highlight_matches({ query: filters.search, css_class: `highlight-match` })}
->
+  {@attach highlight_matches({ query: filters.search, css_class: `highlight-match` })}>
   {#if filters.filtered.length === 0}
     <div class="empty-results">
       <h2>No matching diagrams</h2>
@@ -227,15 +225,17 @@
             onclick={() => {
               filters.search = ``
               search_input?.focus()
-            }}>Clear search</button
-          >
+            }}>
+            Clear search
+          </button>
         {/if}
         <button
           onclick={() => {
             clear_filters()
             search_input?.focus()
-          }}>Reset filters</button
-        >
+          }}>
+          Reset filters
+        </button>
       </div>
     </div>
   {/if}
@@ -247,15 +247,15 @@
     min_col_width={280}
     gap={16}
     order="row-first"
-    role="list"
-  >
+    role="list">
     {#snippet children({ item })}
-      <div class="diagram-item" class:active={item.slug === active_slug} role="listitem">
+      <div
+        class={[`diagram-item`, { active: item.slug === active_slug }]}
+        role="listitem">
         <DiagramCard
           {item}
           onfocus={() => (active_slug = item.slug)}
-          style="font-size: 14pt"
-        />
+          style="font-size: 14pt" />
       </div>
     {/snippet}
   </Masonry>
@@ -264,8 +264,8 @@
       <div
         style="height: 1px"
         aria-hidden="true"
-        {@attach restoring ? undefined : grow_gallery}
-      ></div>
+        {@attach restoring ? undefined : grow_gallery}>
+      </div>
     {/key}
   {/if}
 </div>

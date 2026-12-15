@@ -54,8 +54,7 @@
 <GitHubCorner
   href={repository}
   --github-corner-bg="var(--text-color)"
-  --github-corner-color="var(--page-bg)"
-/>
+  --github-corner-color="var(--page-bg)" />
 
 {@render children?.()}
 

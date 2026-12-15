@@ -2,8 +2,9 @@
   import { Icon, Popover } from 'svelte-widgets'
   import { Info } from 'svelte-widgets/icons'
   import type { HTMLAttributes } from 'svelte/elements'
-  import { type Diagram, Tags } from './index.js'
+  import type { Diagram } from './index.js'
   import { filters, preserve_filter_links } from './state.svelte.js'
+  import Tags from './Tags.svelte'
 
   let {
     item,
@@ -36,8 +37,7 @@
         loading="lazy"
         alt={title}
         class="diagram"
-        data-preserve-colors={item.preserve_colors || undefined}
-      />
+        data-preserve-colors={item.preserve_colors || undefined} />
     {/key}
   </a>
   {#if !navigation}
@@ -50,8 +50,7 @@
       placement="top"
       class="diagram-description"
       style="text-align: left; font-size: 0.75em; --popover-padding: 5pt 6pt"
-      aria-label={title}
-    >
+      aria-label={title}>
       {#snippet trigger(trigger_props)}
         <button type="button" aria-label="About {title}" {...trigger_props}>
           <Icon icon={Info} style="--icon-size: 18px" />

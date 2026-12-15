@@ -12,8 +12,7 @@
     options={tags}
     mode="multiple"
     label="Filter by tag"
-    bind:value={filters.tags}
-  />
+    bind:value={filters.tags} />
 </div>
 
 <style>

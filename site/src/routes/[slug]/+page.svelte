@@ -10,17 +10,12 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation'
   import { page } from '$app/state'
-  import { DiagramCard, sorted_diagrams, source_langs, Tags, type SourceExt } from '#lib'
+  import { sorted_diagrams, source_langs, type SourceExt } from '#lib'
+  import DiagramCard from '#lib/DiagramCard.svelte'
   import { filters, preserve_filter_links, replace_url } from '#lib/state.svelte.js'
+  import Tags from '#lib/Tags.svelte'
   import { homepage, repository } from '#package.json'
-  import {
-    CodeBlock,
-    FullscreenButton,
-    Icon,
-    PrevNext,
-    Tabs,
-    type IconData,
-  } from 'svelte-widgets'
+  import { CodeBlock, FullscreenButton, Icon, PrevNext, Tabs } from 'svelte-widgets'
   import {
     Code,
     Download,
@@ -49,10 +44,10 @@
     url,
     downloads,
   } = $derived(data.diagram)
-  const download_options: Record<string, { icon: IconData; label: string }> = {
-    [`.png`]: { icon: FilePNG, label: `PNG` },
-    [`.pdf`]: { icon: FilePDF, label: `PDF` },
-    [`.svg`]: { icon: FileXML, label: `SVG` },
+  const download_options = {
+    '.png': { icon: FilePNG, label: `PNG` },
+    '.pdf': { icon: FilePDF, label: `PDF` },
+    '.svg': { icon: FileXML, label: `SVG` },
   }
   // production serves downloads from GitHub so we don't re-upload assets with every build
   let asset_path = $derived(`assets/${slug}/${slug}`)
@@ -102,8 +97,7 @@
 <a
   href={filters.url_for(`.`)}
   class="large-link home-link"
-  data-sveltekit-preload-code="eager"
->
+  data-sveltekit-preload-code="eager">
   <Icon icon={HomeOutline} /> home
 </a>
 <h1>{title}</h1>
@@ -140,8 +134,7 @@
   bind:this={diagram_wrapper}
   role="region"
   aria-label="{title} diagram"
-  tabindex="0"
->
+  tabindex="0">
   {#key slug}
     <img
       src={image}
@@ -149,14 +142,12 @@
       height={image_height}
       alt={title}
       class="diagram"
-      data-preserve-colors={data.diagram.preserve_colors || undefined}
-    />
+      data-preserve-colors={data.diagram.preserve_colors || undefined} />
   {/key}
   <FullscreenButton
     wrapper={diagram_wrapper}
     placement="corner"
-    style="border: 0; font-size: 18pt; transition: color 0.2s"
-  />
+    style="border: 0; font-size: 18pt; transition: color 0.2s" />
 </div>
 
 <h2>
@@ -164,7 +155,7 @@
 </h2>
 <section>
   {#each downloads as ext (ext)}
-    {@const { icon, label } = download_options[ext]}
+    {const { icon, label } = $derived(download_options[ext])}
     <a href="{base_uri}{ext}" target="_blank" rel="noreferrer" class="large-link">
       <Icon {icon} />
       {label}
@@ -177,7 +168,7 @@
 </h2>
 {#snippet source_block()}
   {#if selected_source}
-    {@const { ext, code } = selected_source}
+    {const { ext, code } = $derived(selected_source)}
     <div class="source">
       <CodeBlock
         {code}
@@ -186,23 +177,24 @@
         title="{slug}.{ext}"
         icon={source_langs[ext].icon}
         line_count
-        copy
-      >
+        copy>
         {#snippet actions()}
           <a
             href="{repository}/blob/main/{asset_path}.{ext}"
             target="_blank"
             rel="noreferrer"
-            aria-label="View source on GitHub"><Icon icon={GitHub} /></a
-          >
+            aria-label="View source on GitHub">
+            <Icon icon={GitHub} />
+          </a>
           <!-- https://github.com/typst/webapp-issues/issues/516 tracks a Typst web app API for opening code files -->
           {#if ext === `tex`}
             <a
               href={`https://www.overleaf.com/docs?snip_uri=${base_uri}.tex`}
               target="_blank"
               rel="noreferrer"
-              aria-label="Open in Overleaf"><Icon icon={Overleaf} /></a
-            >
+              aria-label="Open in Overleaf">
+              <Icon icon={Overleaf} />
+            </a>
           {/if}
         {/snippet}
       </CodeBlock>
@@ -215,10 +207,9 @@
     bind:value={code_tab}
     on_change={change_source}
     label="Code language"
-    class="code-tabs"
-  >
+    class="code-tabs">
     {#snippet tab({ item })}
-      {@const { icon, lang } = source_langs[item.value]}
+      {const { icon, lang } = $derived(source_langs[item.value])}
       <Icon {icon} />{lang}
     {/snippet}
     {#snippet panel({ selected })}
@@ -236,8 +227,7 @@
     diagram,
   }))}
   current={slug}
-  style="max-width: var(--content-max-width); margin: auto"
->
+  style="max-width: var(--content-max-width); margin: auto">
   {#snippet children({ item: { href, diagram }, kind })}
     <div style="text-align: center">
       <h3>

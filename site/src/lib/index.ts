@@ -2,9 +2,6 @@ import { building } from '$app/env'
 import type { Picture } from '@sveltejs/enhanced-img'
 import { LaTeX, Typst } from 'svelte-widgets/icons'
 
-export { default as DiagramCard } from './DiagramCard.svelte'
-export { default as Tags } from './Tags.svelte'
-
 // Source languages, Typst first: the source viewer prefers it when a diagram has both.
 // `lang` labels the source tabs; `name`, `tag` and `href` the drawing package, whose tag
 // every diagram written in that language gets.
@@ -22,7 +19,7 @@ export type SourceExt = keyof typeof source_langs
 
 export type Diagram = {
   slug: string
-  downloads: string[]
+  downloads: (`.png` | `.pdf` | `.svg`)[]
   source_types: SourceExt[]
   image: string
   thumbnail: Picture
@@ -78,10 +75,7 @@ export const diagrams: Diagram[] = Object.entries(yaml_data)
       asset_paths.has(`${figure_basename}.${ext}`),
     )
     const tags = [
-      ...new Set([
-        ...(metadata.tags ?? []),
-        ...source_types.map((ext) => source_langs[ext].tag),
-      ]),
+      ...new Set([...metadata.tags, ...source_types.map((ext) => source_langs[ext].tag)]),
     ]
 
     // Downloads retain their original filenames on GitHub.

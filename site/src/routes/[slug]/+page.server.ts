@@ -16,8 +16,9 @@ export const load: PageServerLoad = ({ params }) => {
   if (!diagram) error(404, `Page '${slug}' not found`)
 
   const base_path = `../assets/${slug}/${slug}`
-  const sources = diagram.source_types
-    .map((ext) => ({ ext, code: code_files[`${base_path}.${ext}`] }))
-    .filter((source) => source.code)
+  const sources = diagram.source_types.flatMap((ext) => {
+    const code = code_files[`${base_path}.${ext}`]
+    return code ? [{ ext, code }] : []
+  })
   return { diagram: { ...diagram, sources } }
 }

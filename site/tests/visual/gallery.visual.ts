@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-// oxlint-disable vitest/prefer-each -- Playwright uses loops for parameterization and has no test.each.
 
 // The production pages are the fixtures: retain native fullscreen, real images, and CSS.
 const open_diagram = async (page: Page, slug: string) => {
@@ -103,7 +102,7 @@ test(`gallery restores URL filters through reloads and detail navigation`, async
     .poll(() =>
       nav_links.evaluateAll((links) => links.map((link) => link.getAttribute(`href`))),
     )
-    .toEqual(nav_urls)
+    .toStrictEqual(nav_urls)
 
   // A new tab has no in-memory filter store from the gallery.
   const fresh_page = await context.newPage()
@@ -129,7 +128,7 @@ test(`gallery restores URL filters through reloads and detail navigation`, async
   await home.click()
   await expect(search).toHaveValue(`angle`)
   await expect(page.locator(`input[type=radio][value=any]`)).toBeChecked()
-  expect(page_errors).toEqual([])
+  expect(page_errors).toStrictEqual([])
 })
 
 test(`gallery restores deep browsing position and focus after Back and reload`, async ({
@@ -324,10 +323,7 @@ for (const [tag_mode, predicted_count] of [
     await expect(page.locator(`.diagram-item`)).toHaveCount(1)
     await tag_input.fill(`coordinate systems`)
     await page
-      .getByRole(`option`, {
-        name: `coordinate systems ${predicted_count}`,
-        exact: true,
-      })
+      .getByRole(`option`, { name: `coordinate systems ${predicted_count}`, exact: true })
       .click()
     await expect(page.locator(`.diagram-item`)).toHaveCount(predicted_count)
     await expect(page.locator(`.filters [role=status]`)).toHaveText(
@@ -403,9 +399,7 @@ test(`source deep links survive reloads, fresh tabs, and filter updates`, async 
   )
   await expect(source).toHaveAttribute(`aria-label`, `euler-angles.tex`)
   await expect(tikz).toHaveAttribute(`aria-selected`, `true`)
-  const related_link = description.getByRole(`link`, {
-    name: `Change of Variables`,
-  })
+  const related_link = description.getByRole(`link`, { name: `Change of Variables` })
   const related_url = `/change-of-variables?search=angle&tag=physics,geometry`
   await expect(related_link).toHaveAttribute(`href`, related_url)
   const related_page = await context.newPage()
@@ -430,7 +424,7 @@ test(`source deep links survive reloads, fresh tabs, and filter updates`, async 
   await page.goBack()
   await expect(source).toHaveAttribute(`aria-label`, `euler-angles.tex`)
   await expect(tikz).toHaveAttribute(`aria-selected`, `true`)
-  expect(page_errors).toEqual([])
+  expect(page_errors).toStrictEqual([])
 })
 
 for (const [slug, source] of [
@@ -659,9 +653,7 @@ for (const theme of [`light`, `dark`] as const) {
       element.addEventListener(
         `scrollend`,
         () => element.setAttribute(`data-scroll-ended`, ``),
-        {
-          once: true,
-        },
+        { once: true },
       )
     })
     await page.keyboard.press(`PageDown`)
@@ -816,7 +808,7 @@ for (const slug of [
     const image_url = await page.locator(`.diagram-wrapper img`).getAttribute(`src`)
     if (!image_url) throw new Error(`Missing AVIF URL for ${slug}`)
     const response = await page.request.get(image_url)
-    expect(await response.body()).toEqual(
+    expect(await response.body()).toStrictEqual(
       readFileSync(`${import.meta.dirname}/../../../assets/${slug}/${slug}.avif`),
     )
     await expect(page.locator(`pre`)).toContainText(`@preview/cetz`)

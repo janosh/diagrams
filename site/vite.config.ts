@@ -7,11 +7,34 @@ import { make_config } from 'svelte-widgets/vite-config'
 import { yaml_plugin } from 'svelte-widgets/yaml'
 import type { YamlMetadata } from './src/lib/index.js'
 
+// vp check runs tsconfig.json's contentMappers only with this set, else it rejects the key.
+// Remove once https://github.com/oxc-project/oxc/pull/31011 ships in vite-plus.
+process.env.TSRS_LINT_RUN_EXTERNAL_CODE = `1`
+
 const engine = create_markdown({ math: { throwOnError: false }, frontmatter: false })
+
+const config = make_config({
+  lint: {
+    rules: {
+      // values typed `any` (JSON.parse, untyped packages) need a type before use. Assigning one
+      // stays allowed, since vitest's expect.any() and friends return `any`
+      'typescript/no-unsafe-argument': `error`,
+      'typescript/no-unsafe-call': `error`,
+      'typescript/no-unsafe-member-access': `error`,
+      'typescript/no-unsafe-return': `error`,
+      // dead branches, reliable only with tsconfig's noUncheckedIndexedAccess
+      'typescript/no-unnecessary-condition': `error`,
+      // a module in an import cycle can run before what it imports exists
+      'import/no-cycle': `error`,
+      // toEqual ignores keys set to undefined
+      'vitest/prefer-strict-equal': `error`,
+    },
+  },
+})
 
 export default {
   resolve: { dedupe: [`svelte`] },
-  ...make_config(), // shared lint/fmt/build/staged
+  ...config, // shared lint/fmt/build/staged
   plugins: [
     enhancedImages(),
     sveltekit({ adapter: adapter() }),
@@ -48,7 +71,5 @@ export default {
     },
     port: 3000,
   },
-  preview: {
-    port: 3000,
-  },
+  preview: { port: 3000 },
 }

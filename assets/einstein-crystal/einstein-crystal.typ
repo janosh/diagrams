@@ -7,7 +7,7 @@
 // x = 50 is omitted. All plotted values come from the helpers tested by Typst queries.
 // The free-energy path is classical, at fixed temperature, volume, particle number,
 // and positional constraint. Its endpoint free energies use that same constraint.
-// https://www.physics.usyd.edu.au/~sflammia/Courses/StatMech2020/normal/3/n3.html
+// https://web.archive.org/web/20200730101848/http://www.physics.usyd.edu.au/~sflammia/Courses/StatMech2020/normal/3/n3.html
 // https://doi.org/10.1002/andp.19123441404
 // https://arxiv.org/abs/1210.3956
 #let ink = rgb("#19304E")

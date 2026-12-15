@@ -12,5 +12,4 @@
   bugs_url="{repository}/issues"
   status_page_url="https://githubstatus.com"
   home_href="."
-  logo={favicon}
-/>
+  logo={favicon} />

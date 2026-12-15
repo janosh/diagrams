@@ -13,7 +13,7 @@ description: |
 references:
   - einstein_model:
       title: Einstein model of a solid
-      url: https://www.physics.usyd.edu.au/~sflammia/Courses/StatMech2020/normal/3/n3.html
+      url: https://web.archive.org/web/20200730101848/http://www.physics.usyd.edu.au/~sflammia/Courses/StatMech2020/normal/3/n3.html
   - debye_1912:
       title: Zur Theorie der spezifischen Wärmen
       authors: Peter Debye

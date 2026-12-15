@@ -139,9 +139,10 @@ export const write_filter_url = (page: { url: FilterLocation }) => {
   const write = (replace: boolean) => (url: string) =>
     void goto(url, { replace, reset: false })
   if (filters.search === committed_search())
-    return sync_url_params(filters.url_entries, page.url, write(true))
-  search_timer = setTimeout(() => {
-    const replace = is_refinement(committed_search(), filters.search)
-    sync_url_params(filters.url_entries, page.url, write(replace))
-  }, search_settle_ms)
+    sync_url_params(filters.url_entries, page.url, write(true))
+  else
+    search_timer = setTimeout(() => {
+      const replace = is_refinement(committed_search(), filters.search)
+      sync_url_params(filters.url_entries, page.url, write(replace))
+    }, search_settle_ms)
 }

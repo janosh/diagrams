@@ -70,11 +70,13 @@ hooks = [
   { id = "end-of-file-fixer", exclude = '^assets/.+\.svg$' },
   { id = "mixed-line-ending" },
   { id = "trailing-whitespace" },
+  # imports must be explicit and at module scope
+  { id = "deny-pattern", name = "deny star and nested Typst imports", args = ['^(\s+#?import|import)\s+|^#import\s+.+:\s*\*'], files = '\.typ$' },
 ]
 
 [[tool.prek.repos]]
 repo = "https://github.com/astral-sh/ty-pre-commit"
-rev = "v1.0.0"
+rev = "v1.4.0"
 hooks = [
   # no [project] or uv.lock here: skip uv's project sync, resolve imports from the hook env
   { id = "ty", args = ["--no-project"], additional_dependencies = ["pytest", "pyyaml"] },
@@ -82,7 +84,7 @@ hooks = [
 
 [[tool.prek.repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.17.6"
+rev = "v0.17.7"
 hooks = [
   { id = "ruff-check", args = ["--fix"] },
   { id = "ruff-format" },
@@ -105,35 +107,28 @@ pass_filenames = false
 [[tool.prek.repos.hooks]]
 id = "svelte-check"
 name = "Svelte type check"
-entry = "bash -c 'cd site && node_modules/.bin/svelte-kit sync && node_modules/.bin/svelte-check --threshold error'"
+entry = "bash -c 'cd site && node_modules/.bin/svelte-kit sync && node_modules/.bin/svelte-check --fail-on-warnings'"
 language = "system"
 types_or = ["ts", "svelte"]
 pass_filenames = false
 
 [[tool.prek.repos]]
-repo = "https://github.com/igorshubovych/markdownlint-cli"
-rev = "v0.50.1"
+repo = "https://github.com/rvben/rumdl-pre-commit"
+rev = "v0.4.2"
 hooks = [
   # MD013: line too long
   # MD033: no inline HTML
   # MD041: first line in a file should be a top-level heading
-  { id = "markdownlint", args = ["--disable", "MD013", "MD033", "MD041", "--"] },
+  { id = "rumdl-check", args = ["--disable", "MD013,MD033,MD041"] },
 ]
 
 [[tool.prek.repos]]
 repo = "https://github.com/janosh/dotfiles"
-rev = "61955c71a4a48a00736c2581270bc7f8c675644f"
+rev = "ed02f7c1348fd65d5a0e9706cc3bf0f621490c4e"
 hooks = [{ id = "typstyle" }, { id = "typst-compile" }]
 
 [[tool.prek.repos]]
 repo = "local"
-
-[[tool.prek.repos.hooks]]
-id = "lint-typst-imports"
-name = "Require explicit module-scope Typst imports"
-entry = "bash -c 'if rg --line-number --with-filename \"^(?:\\s+(?:#?import)|import)\\s+|^#import\\s+.+:\\s*\\*\" -- \"$@\"; then exit 1; fi' --"
-language = "system"
-files = '\.typ$'
 
 [[tool.prek.repos.hooks]]
 id = "check-yaml-files"
