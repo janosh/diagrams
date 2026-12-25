@@ -6,7 +6,7 @@
 
 #canvas({
   let node-radius = .42
-  let arrow-style = (mark: (end: "stealth", fill: black, scale: .7), stroke: black + 1pt)
+  let arrow-style = (mark: (end: "stealth", fill: black, scale: .7))
 
   let vertices = (
     a-real: ((0, 0), $arrow(a)_"real"$),

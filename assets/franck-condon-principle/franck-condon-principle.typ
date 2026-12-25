@@ -88,7 +88,7 @@
   content(P(R1 + 0.12, E), text(12pt, label), anchor: "west")
 }
 
-#canvas(length: 1cm, {
+#canvas({
   // Energy axis with a break between the electronic states, internuclear-distance axis
   let axis = (stroke: ink + 1.4pt, mark: (end: "stealth", fill: ink, scale: 0.9))
   line(P(1.6, -0.45), P(1.6, 6.75), stroke: ink + 1.4pt)

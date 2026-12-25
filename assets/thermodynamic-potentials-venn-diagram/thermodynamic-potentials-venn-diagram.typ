@@ -55,7 +55,7 @@
     ((0, 1.6), $G_[mu]$),
     ((0, 1.4), text(size: 14pt)[(Gibbs-Duhem)]),
   ) { content(pos, body) }
-  circle((0, 0), radius: 1.75, fill: rgb(70%, 70%, 90%, 20%), stroke: black)
+  circle((0, 0), radius: 1.75, fill: rgb(70%, 70%, 90%, 20%))
 
   // Key naming the potentials and the [mu] subscript
   content((0, -2.02), anchor: "north", align(center)[

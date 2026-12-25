@@ -43,7 +43,6 @@
       (205, height),
       block(width: 215pt)[#text(size: 16pt, weight: "bold", title) #v(6pt) #body],
       anchor: "west",
-      padding: 0pt,
     )
   }
 })]
@@ -52,7 +51,6 @@
   inset: (x: 12pt, y: 8pt),
   radius: 5pt,
   fill: rgb("#cdd3da").transparentize(65%),
-  breakable: false,
 )[
   $p(x,h_1,h_2) = p(h_1,h_2) p(x | h_1)$
 ])

@@ -27,7 +27,7 @@
 
 #let vertex(pos) = circle(pos, radius: .11, fill: ink, stroke: none)
 
-#canvas(length: 1cm, {
+#canvas({
   let (e-vertex, q-vertex) = ((-1.15, 0), (1.05, 0)) // annihilation and pair-creation vertices
   let (e-minus, e-plus) = ((-2.6, 2.2), (-2.6, -2.2))
   let (q-end, qbar-end) = ((2.45, 2.25), (2.45, -2.2))

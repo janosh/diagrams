@@ -5,7 +5,7 @@
 #set text(size: 12pt)
 
 #canvas({
-  let arr = (mark: (end: "stealth", fill: black, scale: .7), stroke: black + 1pt)
+  let arr = (mark: (end: "stealth", fill: black, scale: .7))
 
   // === gate stack on the left ===
   for (center-y, height, label, name) in (
@@ -66,7 +66,7 @@
   // forget gate bends into the memory product
   bezier("fg.east", "t3.west", (2.7, 1.78), ..arr)
   // output gate runs along the bottom then bends up into the last product
-  line("og.east", (5.37, -.76), stroke: black + 1pt)
+  line("og.east", (5.37, -.76))
   bezier((), (rel: (-.21, -.21), to: "t2"), (6.7, -.72), ..arr)
   // cell state feeds back into the memory
   bezier("pl.east", "M.east", (6.7, .5), (6.6, 3.6), ..arr)

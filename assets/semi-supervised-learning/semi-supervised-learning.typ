@@ -8,7 +8,6 @@
   inset: 12pt,
   radius: 7pt,
   fill: rgb("#cdd3da"),
-  breakable: false,
 )
 
 #let samples = (
@@ -84,5 +83,4 @@
   inset: 10pt,
   radius: 5pt,
   fill: rgb("#c6d8d2"),
-  breakable: false,
 )[Red / blue: labeled · Gray: unlabeled · Dashed: boundary\ Assumption: connected clusters tend to share a class.]

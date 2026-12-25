@@ -365,7 +365,7 @@
       bottom-edge: "bounds",
       name,
     )
-    content((start_x + 34, -535), name-text, anchor: "west", padding: 0pt)
+    content((start_x + 34, -535), name-text, anchor: "west")
     label(start_x + 34, 548, 185, description, color: color)
   }
   for energy in (-0.2, 0, 0.2, 0.4) {

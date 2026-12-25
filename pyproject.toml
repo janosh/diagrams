@@ -76,7 +76,7 @@ hooks = [
 
 [[tool.prek.repos]]
 repo = "https://github.com/astral-sh/ty-pre-commit"
-rev = "v1.4.0"
+rev = "v1.5.0"
 hooks = [
   # no [project] or uv.lock here: skip uv's project sync, resolve imports from the hook env
   { id = "ty", args = ["--no-project"], additional_dependencies = ["pytest", "pyyaml"] },
@@ -84,7 +84,7 @@ hooks = [
 
 [[tool.prek.repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.17.7"
+rev = "v0.17.8"
 hooks = [
   { id = "ruff-check", args = ["--fix"] },
   { id = "ruff-format" },
@@ -99,7 +99,9 @@ name = "Format + lint (oxfmt + oxlint)"
 # sync first so type-aware lint has the generated $app/tsconfig (provides
 # moduleResolution: bundler needed to resolve exports-only deps like
 # @sveltejs/enhanced-img imported in vite.config.ts)
-entry = "bash -c 'cd site && node_modules/.bin/svelte-kit sync && node_modules/.bin/vp check --fix'"
+# TSRS_LINT_RUN_EXTERNAL_CODE: else linting rejects tsconfig.json's contentMappers. Remove once
+# https://github.com/oxc-project/oxc/pull/31011 ships in vite-plus.
+entry = "bash -c 'cd site && node_modules/.bin/svelte-kit sync && TSRS_LINT_RUN_EXTERNAL_CODE=1 node_modules/.bin/vp check --fix'"
 types_or = ["ts", "javascript", "json", "css", "html", "svelte"]
 language = "system"
 pass_filenames = false
@@ -114,7 +116,7 @@ pass_filenames = false
 
 [[tool.prek.repos]]
 repo = "https://github.com/rvben/rumdl-pre-commit"
-rev = "v0.4.2"
+rev = "v0.4.4"
 hooks = [
   # MD013: line too long
   # MD033: no inline HTML

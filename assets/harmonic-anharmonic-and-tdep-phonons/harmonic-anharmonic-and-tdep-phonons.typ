@@ -111,7 +111,7 @@
 #let P-pot(idx) = mapper((col-x(idx) + 0.7, -8.35), 7.4, 4.1, u-lim, v-lim)
 #let P-spec(idx) = mapper((col-x(idx) + 0.7, -17), 7.4, 2.6, (0.62, 1.3), (0, 1.15))
 
-#canvas(length: 1cm, {
+#canvas({
   // Scope headers: perturbative Taylor expansion vs effective fit
   let headers = (
     [Perturbative: Taylor-expand $U$ in displacements $u$ about the static $T = 0$ K lattice, one term per column],

@@ -147,13 +147,15 @@
     {#if idx > 0},{/if}
     <button onclick={() => filter_by_tag(tag)}>
       {tag}
-    </button>{/each},<br />
+    </button>
+  {/each},<br />
   <button onclick={clear_filters}>{diagrams.length} total</button>,
   {#each Object.values(source_langs) as { name, tag, icon, href }, idx (tag)}
     {idx > 0 ? ` and ` : ``}<button onclick={() => filter_by_tag(tag)}>
       {diagrams.filter((diagram) => diagram.tags.includes(tag)).length}
     </button>
-    made with <a {href}><Icon {icon} />{name}</a>{/each}.
+    made with <a {href}><Icon {icon} />{name}</a>
+  {/each}.
 </p>
 <p>
   <a href="{repository}/blob/main/license"><Icon icon={License} /> MIT licensed</a>
@@ -264,8 +266,7 @@
       <div
         style="height: 1px"
         aria-hidden="true"
-        {@attach restoring ? undefined : grow_gallery}>
-      </div>
+        {@attach restoring ? undefined : grow_gallery}></div>
     {/key}
   {/if}
 </div>

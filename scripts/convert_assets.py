@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 
 import yaml
 
@@ -75,3 +76,13 @@ def pdf_to_svg_png_compressed(pdf_path: str) -> None:
     png_args = f"-density {PNG_PPI} -background none".split()
     subprocess.run(["magick", *png_args, pdf_path, f"{base_path}.png"], check=True)
     finalize_assets(base_path)
+
+
+def update_readme() -> None:
+    """List newly rendered diagrams in the README."""
+    print("\nUpdate readme table listing all figures in assets/")
+    # Best effort: assets are already written, so a failed update keeps the render.
+    subprocess.run(
+        [sys.executable, f"{os.path.dirname(__file__)}/update_readme_table.py"],
+        check=False,
+    )

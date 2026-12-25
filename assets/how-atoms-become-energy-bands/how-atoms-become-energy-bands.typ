@@ -31,7 +31,6 @@
       })
     ],
     anchor: "north-west",
-    padding: 0pt,
   )
 }
 #let centered_label = label.with(centered: true)
@@ -39,8 +38,6 @@
   content(
     (center_x, -center_y),
     text(size: size, fill: color, top-edge: "bounds", bottom-edge: "bounds", body),
-    anchor: "center",
-    padding: 0pt,
   )
 }
 #let panel(left, top, width, height, fill) = {

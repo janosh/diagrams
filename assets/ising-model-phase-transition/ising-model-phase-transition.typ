@@ -107,7 +107,6 @@
     rect(
       (cx - snap-size / 2, snap-y),
       (cx + snap-size / 2, snap-y + snap-size),
-      stroke: 1pt + black,
     )
     circle(marker, radius: 0.14, fill: rgb("#f2b134"), stroke: 1.5pt + black)
   }
@@ -128,7 +127,7 @@
 
   // spin color legend below the temperature axis
   for (x, col, label) in ((1.6, spin-up, [spin up]), (4.6, spin-down, [spin down])) {
-    rect((x, -2.05), (x + 0.35, -1.7), fill: col, stroke: 1pt + black)
+    rect((x, -2.05), (x + 0.35, -1.7), fill: col)
     content((x + 0.5, -1.875), label, anchor: "west")
   }
 })

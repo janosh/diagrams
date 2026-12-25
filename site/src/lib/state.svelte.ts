@@ -1,13 +1,14 @@
 import { goto } from '$app/navigation'
 import { resolve } from '$app/paths'
-import { type Diagram, sorted_diagrams, tags as available_tags } from '#lib'
-import type { QueryParams, UrlParamEntry } from 'svelte-widgets/browser'
+import { type Diagram, diagrams, tags as available_tags } from '#lib'
 import { create_term_matcher } from 'svelte-widgets/match'
 import { strip_html } from 'svelte-widgets/utils'
 import {
+  type QueryParams,
+  type UrlParamEntry,
+  string_from_param,
   sync_url_params,
   url_with_params,
-  string_from_param,
 } from 'svelte-widgets/browser'
 
 // searchable text from human-readable fields only, not JSON.stringify(file) which also
@@ -23,10 +24,6 @@ const search_haystack = (file: Diagram): string =>
     .join(` `)
     .normalize(`NFKC`)
 
-// Split on whitespace and drop empties so stray or pasted spaces don't break search.
-const search_terms = (query: string) =>
-  query.normalize(`NFKC`).toLowerCase().split(/\s+/).filter(Boolean)
-
 // site-wide reactive filter store; a class instance keeps `filtered` a live derived across
 // module imports (a bare module-level $derived can't be exported and stay reactive)
 class DiagramFilters {
@@ -37,8 +34,7 @@ class DiagramFilters {
   read_url(params: QueryParams) {
     this.search = params.get(`search`) ?? ``
     this.tag_mode = string_from_param(params, `tag_mode`, `all`, { all: true, any: true })
-    const labels = (params.get(`tag`) ?? ``).split(`,`).filter(Boolean)
-    this.tags = [...new Set(labels)]
+    this.tags = [...new Set(params.get(`tag`)?.split(`,`).filter(Boolean))]
   }
 
   get url_entries(): UrlParamEntry[] {
@@ -58,14 +54,14 @@ class DiagramFilters {
     const target = new URL(href, current_url)
     const is_diagram =
       target.origin === current_url.origin &&
-      sorted_diagrams.some(({ slug }) => target.pathname === resolve(`/[slug]`, { slug }))
+      diagrams.some(({ slug }) => target.pathname === resolve(`/[slug]`, { slug }))
     return is_diagram ? url_with_params(this.url_entries, target) : href
   }
 
   search_matches = $derived.by(() => {
     // NFKC on both sides so full-width input (ＥＵＬＥＲ) matches ASCII text
     const matches = create_term_matcher(this.search.normalize(`NFKC`))
-    return sorted_diagrams.filter((diagram) => matches(search_haystack(diagram)))
+    return diagrams.filter((diagram) => matches(search_haystack(diagram)))
   })
 
   // Memoized matches retain the title order used by the gallery and detail navigation.
@@ -109,15 +105,17 @@ export function preserve_filter_links(element: HTMLElement): void {
   }
 }
 
-// Query controls replace the current entry without moving keyboard focus or the viewport.
-export const replace_url = (url: string) => goto(url, { replace: true, reset: false })
+// Query controls replace the current entry by default, without moving keyboard focus or the viewport.
+export const write_url = (url: string, replace = true) =>
+  void goto(url, { replace, reset: false })
 
 // One query containing the other (typing on, deleting, adding or removing words) is the same
 // search; switching between an empty and a non-empty query is not, so Back from a first search
 // returns to the unfiltered gallery.
 export const is_refinement = (before: string, after: string) => {
+  // ignore case and stray or pasted spaces
   const [old_query, new_query] = [before, after].map((query) =>
-    search_terms(query).join(` `),
+    query.normalize(`NFKC`).toLowerCase().trim().replaceAll(/\s+/g, ` `),
   )
   if (!old_query || !new_query) return old_query === new_query
   return old_query.includes(new_query) || new_query.includes(old_query)
@@ -136,13 +134,11 @@ type FilterLocation = Pick<URL, `pathname` | `search` | `hash`> & {
 export const write_filter_url = (page: { url: FilterLocation }) => {
   cancel_search_write()
   const committed_search = () => page.url.searchParams.get(`search`) ?? ``
-  const write = (replace: boolean) => (url: string) =>
-    void goto(url, { replace, reset: false })
   if (filters.search === committed_search())
-    sync_url_params(filters.url_entries, page.url, write(true))
+    sync_url_params(filters.url_entries, page.url, write_url)
   else
     search_timer = setTimeout(() => {
       const replace = is_refinement(committed_search(), filters.search)
-      sync_url_params(filters.url_entries, page.url, write(replace))
+      sync_url_params(filters.url_entries, page.url, (url) => write_url(url, replace))
     }, search_settle_ms)
 }

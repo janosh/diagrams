@@ -37,7 +37,7 @@
         loading="lazy"
         alt={title}
         class="diagram"
-        data-preserve-colors={item.preserve_colors || undefined} />
+        data-preserve-colors={item.preserve_colors} />
     {/key}
   </a>
   {#if !navigation}

@@ -109,7 +109,7 @@
 // Si indirect gap in eV, Hybertsen and Louie, PRB 34, 5390 (1986)
 #let (gap-lda, gap-gw, gap-exp) = (0.52, 1.29, 1.17)
 
-#canvas(length: 1cm, {
+#canvas({
   // === 1: Hedin's pentagon ===
   panel((0, 0), (15.5, -12.5), [1 #h(0.3em) Hedin's equations and the GW shortcut])
   let (cx, cy, radius, node-r) = (7.2, -5.45, 3.25, 0.68)

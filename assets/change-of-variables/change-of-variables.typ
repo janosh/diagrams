@@ -20,7 +20,6 @@
   radius: 10pt,
   stroke: rgb("e2e8f0") + .7pt,
   fill: rgb("f8fafc"),
-  breakable: false,
 )[
   #text(size: 21pt, weight: "bold", title)
   #v(9pt)
@@ -83,7 +82,7 @@
 }
 
 // === Linear scaling: the original square example ===
-#let linear-artwork = canvas(length: 1cm, {
+#let linear-artwork = canvas({
   let (scaled-x, scaled-side) = (3, 2)
   for (origin-x, side, horizontal, vertical, label) in (
     (0, 1, $u$, $v$, $"unit area"$),
@@ -92,8 +91,8 @@
     let extent = side + .3
     line((origin-x - .2, 0), (origin-x + extent, 0), stroke: axis-stroke, mark: arrow(muted))
     line((origin-x, -.2), (origin-x, extent), stroke: axis-stroke, mark: arrow(muted))
-    content((origin-x + extent, -.18), horizontal, anchor: "north", padding: 0)
-    content((origin-x - .18, extent - .5), vertical, anchor: "east", padding: 0)
+    content((origin-x + extent, -.18), horizontal, anchor: "north")
+    content((origin-x - .18, extent - .5), vertical, anchor: "east")
     rect((origin-x, 0), (rel: (side, side)), fill: blue.transparentize(88%), stroke: blue + 1.3pt)
     content((origin-x + side / 2, side / 2), text(blue)[$#(side * side)$])
     content((origin-x + side / 2, side + .4), label, anchor: "south")
@@ -112,7 +111,7 @@
 
 // === Polar coordinates: a curved area cell ===
 #let polar-point(radius, phi) = (radius * calc.cos(phi), radius * calc.sin(phi))
-#let polar-artwork = canvas(length: 1cm, {
+#let polar-artwork = canvas({
   let (radius-min, radius-max) = (2, 2.8)
   let (phi-min, phi-max) = (25deg, 58deg)
   line((0, 0), (3.4, 0), stroke: axis-stroke, mark: arrow(muted), name: "x-axis")
@@ -154,7 +153,7 @@
   content((point.at(0) / 2, 0), text(muted)[$x$], anchor: "north", padding: .12)
   content((point.at(0), point.at(1) / 2), text(muted)[$y$], anchor: "east", padding: .1)
   arc((0, 0), radius: .65, start: 0deg, stop: phi-min, anchor: "origin", stroke: amber + .9pt)
-  content(polar-point(.9, phi-min / 2), text(amber)[$phi$], padding: 0)
+  content(polar-point(.9, phi-min / 2), text(amber)[$phi$])
   content(polar-point(2.4, phi-min), text(teal)[$dif r$], anchor: "north", padding: .2)
   content(
     polar-point(radius-max, (phi-min + phi-max) / 2),
@@ -163,11 +162,11 @@
     padding: .18,
   )
   arc((0, 0), radius: 1.5, start: phi-min, stop: phi-max, anchor: "origin", stroke: amber + .9pt)
-  content(polar-point(1.25, (phi-min + phi-max) / 2), text(amber)[$dif phi$], padding: 0)
+  content(polar-point(1.25, (phi-min + phi-max) / 2), text(amber)[$dif phi$])
 })
 
 // === Spherical coordinates: an enlarged local volume cell ===
-#let spherical-artwork = canvas(length: 1cm, {
+#let spherical-artwork = canvas({
   let (radius-min, radius-max) = (2.3, 3.1)
   let (theta-min, theta-max) = (45deg, 75deg)
   let (phi-min, phi-max) = (42deg, 78deg)
@@ -215,7 +214,7 @@
       anchor: "north",
       padding: .25,
     )
-    content(spherical(2.7, 59deg, 58deg), text(ink)[$dif V$], padding: 0)
+    content(spherical(2.7, 59deg, 58deg), text(ink)[$dif V$])
     content(spherical(1.3, theta-min, phi-min), text(muted)[$r$], anchor: "east", padding: .1)
   })
   circle((0, 0), radius: .035, fill: muted, stroke: none)

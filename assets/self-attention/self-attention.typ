@@ -30,7 +30,7 @@
   }
   // column names above the first row
   for (x, label) in ((0, [inputs]), (2, [attention \ function]), (4, [attention \ weight])) {
-    content((x, rows.at(0).y + 0.55), align(center, label), anchor: "south", padding: 0pt)
+    content((x, rows.at(0).y + 0.55), align(center, label), anchor: "south")
   }
   content((8, rows.at(1).y), $Sigma$, stroke: .7pt, padding: 4pt, name: "sum")
   content((rel: (1, 0), to: "sum"), $arrow(e)'_j$, name: "output", padding: 2pt)

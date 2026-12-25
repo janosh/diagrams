@@ -1,38 +1,27 @@
 #import "@preview/cetz:0.5.3": canvas, draw
 #import draw: circle, content, line, mark, translate
-#let label-size = 12pt
-#let paragraph-size = 14pt
-#let heading-size = 16pt
 
+// Card with the drawing scaled to its width. Measure first: scaling to a length would wrap wide ones.
 #let card(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
   fill: rgb("#cdd3da"),
-  breakable: false,
 )[
-  #text(size: heading-size, weight: "bold", title)
+  #text(size: 16pt, weight: "bold", title)
   #v(8pt)
-  // Measure unconstrained artwork before scaling, including content wider than its card.
   #layout(size => {
-    let artwork = text(size: label-size, body)
-    std.scale(size.width / measure(artwork).width * 100%, reflow: true, artwork)
+    let drawing = text(size: 12pt, body)
+    std.scale(size.width / measure(drawing).width * 100%, reflow: true, drawing)
   })
   #v(7pt)
-  #text(size: paragraph-size, caption)
+  #caption
 ]
 
-#let takeaway(body) = block(
-  width: 100%,
-  inset: 12pt,
-  radius: 6pt,
-  fill: rgb("#c6d8d2"),
-  breakable: false,
-  text(size: paragraph-size, body),
-)
+#let takeaway = block.with(width: 100%, inset: 12pt, radius: 6pt, fill: rgb("#c6d8d2"))
 
 #set page(width: 780pt, height: auto, margin: 22pt, fill: none)
-#set text(font: "Avenir Next", size: paragraph-size, fill: rgb("#19324f"))
+#set text(font: "Avenir Next", size: 14pt, fill: rgb("#19324f"))
 #set par(leading: 0.55em)
 
 // Diagonal hatching marking a propagator or vertex as dressed rather than bare.
@@ -289,7 +278,6 @@
 Compare the loop structures before and after inserting a scale-dependent regulator. The compact view introduces the topology; the detailed views show momentum and field indices.
 #v(14pt)
 #stack(
-  dir: ttb,
   spacing: 12pt,
   card(
     [1  Recognize the two topologies],

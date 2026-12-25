@@ -95,7 +95,6 @@
     column-gutter: 20pt,
     row-gutter: 12pt,
     ..gradients.map(((name, grad)) => stack(
-      dir: ttb,
       spacing: 6pt,
       render-fx(grad, scale: 0.5cm),
       align(center, text(weight: "bold", name)),

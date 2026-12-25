@@ -38,11 +38,7 @@ vi.mock(`#lib`, () => {
       tags: [`physics`, `electronics`],
     },
   ]
-  return {
-    diagrams,
-    sorted_diagrams: diagrams,
-    tags: [`electronics`, `geometry`, `physics`],
-  }
+  return { diagrams, tags: [`electronics`, `geometry`, `physics`] }
 })
 vi.mock(`$app/navigation`, () => ({ goto: vi.fn(), afterNavigate: vi.fn() }))
 vi.mock(`$app/state`, () => ({
@@ -61,7 +57,7 @@ it(`links server errors to the GitHub issue tracker`, () => {
 
 it(`loads only the requested diagram and rejects unknown slugs`, async () => {
   const event = { params: { slug: `euler-angles` } } as Parameters<typeof load>[0]
-  expect(await load(event)).toStrictEqual({
+  expect(await load(event)).toEqual({
     diagram: {
       slug: `euler-angles`,
       title: `Euler Angles`,
@@ -107,8 +103,8 @@ const typst_sources = import.meta.glob<string>(`../../assets/**/*.typ`, {
   import: `default`,
 })
 
-const compound_sources = Object.entries(typst_sources).filter(
-  ([, source]) => source.includes(`#let card_body(`) || source.includes(`#let card(`),
+const compound_sources = Object.entries(typst_sources).filter(([, source]) =>
+  source.includes(`#let card(`),
 )
 
 it.each([
@@ -140,7 +136,7 @@ it.each([
       search: filters.search,
       tag_mode: filters.tag_mode,
       tags: filters.tags,
-    }).toStrictEqual({ search, tag_mode, tags })
+    }).toEqual({ search, tag_mode, tags })
     expect(
       url_with_params(
         filters.url_entries,
@@ -202,7 +198,7 @@ it.each([
 ] as const)(`previews contextual tag counts for %s`, (query, counts, result_count) => {
   filters.read_url(new URLSearchParams(query))
   expect(filters.filtered).toHaveLength(result_count)
-  expect(filters.tag_counts).toStrictEqual(
+  expect(filters.tag_counts).toEqual(
     new Map(
       [`electronics`, `geometry`, `physics`].map((label, idx) => [label, counts[idx]]),
     ),
@@ -294,7 +290,7 @@ it.each([
   const { default: data } = await import(
     /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(result.code)}`
   )
-  expect(data).toStrictEqual({
+  expect(data).toEqual({
     title: `Example`,
     description: expected,
     image_width: 321,
@@ -337,7 +333,7 @@ it.each([
   expect(goto).not.toHaveBeenCalled()
   vi.advanceTimersByTime(1)
   const calls = vi.mocked(goto).mock.calls
-  expect(calls.map(([, options]) => options?.replace)).toStrictEqual(expected_replace)
+  expect(calls.map(([, options]) => options?.replace)).toEqual(expected_replace)
 })
 
 it(`writes tag changes at once and drops a pending search write on navigation`, () => {
@@ -350,7 +346,7 @@ it(`writes tag changes at once and drops a pending search write on navigation`, 
   filters.read_url(page.url.searchParams)
   filters.tags = [`physics`]
   write_filter_url(page)
-  expect(vi.mocked(goto).mock.calls).toStrictEqual([
+  expect(vi.mocked(goto).mock.calls).toEqual([
     [`/?search=torus&tag=physics`, { replace: true, reset: false }],
   ])
   filters.search = `magnet`

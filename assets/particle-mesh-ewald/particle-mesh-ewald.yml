@@ -1,0 +1,31 @@
+title: Particle Mesh Ewald
+tags:
+  - physics
+  - chemistry
+  - molecular dynamics
+  - electrostatics
+  - Ewald summation
+  - Fourier transform
+  - algorithms
+description: |
+  How particle mesh Ewald (PME) computes electrostatic forces between periodic point charges. The Coulomb sum over all periodic images converges slowly and only conditionally, so Ewald summation splits it with $\frac{1}{r} = \frac{\operatorname{erfc}(\beta r)}{r} + \frac{\operatorname{erf}(\beta r)}{r}$. The first term is each charge screened by an opposite Gaussian cloud of width $1/\beta$; it dies off quickly and is summed directly over pairs within a cutoff $r_c$. The second term is the field of the clouds themselves, which is long-ranged but smooth.
+
+  PME evaluates the smooth part on a mesh. (1) B-spline weights spread each charge over its nearest nodes. (2) A fast Fourier transform (FFT) turns the convolution with the Gaussian-smeared Coulomb kernel into a product with $\hat G(\mathbf{k}) = \frac{4\pi}{k^2} e^{-k^2/4\beta^2}$, leaving out $\mathbf{k} = 0$ for a neutral cell. (3) The inverse FFT gives the potential on the mesh. (4) Differentiating the same spline weights gives the long-range force on each charge. The FFTs bring the cost down to $O(N \log N)$ from $O(N^{3/2})$ for an optimized plain Ewald sum. The energy also needs the constant self-term $-\frac{\beta}{\sqrt{\pi}} \sum_i q_i^2$, which removes each cloud's interaction with its own charge and exerts no force.
+
+  Mesh charges, spectra, potential and force arrows are computed by the diagram's source with smooth PME (cubic B-splines, $16^3$ mesh) for six charges in one plane of a cubic cell. The factor $|b(\mathbf{k})|^2$ that corrects for the spline smearing is applied in the calculation but omitted from the drawn $\hat G$. Both spectra use logarithmic color scales.
+references:
+  - ewald_1921:
+      title: Die Berechnung optischer und elektrostatischer Gitterpotentiale
+      authors: P. P. Ewald
+      year: 1921
+      doi: 10.1002/andp.19213690304
+  - darden_1993:
+      title: "Particle mesh Ewald: An N⋅log(N) method for Ewald sums in large systems"
+      authors: Tom Darden, Darrin York, Lee Pedersen
+      year: 1993
+      doi: 10.1063/1.464397
+  - essmann_1995:
+      title: A smooth particle mesh Ewald method
+      authors: U. Essmann, L. Perera, M. L. Berkowitz, T. Darden, H. Lee, L. G. Pedersen
+      year: 1995
+      doi: 10.1063/1.470117

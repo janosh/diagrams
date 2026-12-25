@@ -9,7 +9,6 @@
   inset: 12pt,
   radius: 7pt,
   fill: gray,
-  breakable: false,
 )
 
 // A one-degree-of-freedom oscillator H = p^2/(2m) + k q^2/2 uses canonical coordinates (q,p),
@@ -113,5 +112,4 @@
   inset: 10pt,
   radius: 5pt,
   fill: rgb("#c6d8d2"),
-  breakable: false,
 )[Irrational flow is ergodic on its *fixed-action torus* with uniform angle measure, not generally on the full energy surface.]

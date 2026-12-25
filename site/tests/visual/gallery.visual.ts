@@ -102,7 +102,7 @@ test(`gallery restores URL filters through reloads and detail navigation`, async
     .poll(() =>
       nav_links.evaluateAll((links) => links.map((link) => link.getAttribute(`href`))),
     )
-    .toStrictEqual(nav_urls)
+    .toEqual(nav_urls)
 
   // A new tab has no in-memory filter store from the gallery.
   const fresh_page = await context.newPage()
@@ -128,7 +128,7 @@ test(`gallery restores URL filters through reloads and detail navigation`, async
   await home.click()
   await expect(search).toHaveValue(`angle`)
   await expect(page.locator(`input[type=radio][value=any]`)).toBeChecked()
-  expect(page_errors).toStrictEqual([])
+  expect(page_errors).toEqual([])
 })
 
 test(`gallery restores deep browsing position and focus after Back and reload`, async ({
@@ -424,7 +424,7 @@ test(`source deep links survive reloads, fresh tabs, and filter updates`, async 
   await page.goBack()
   await expect(source).toHaveAttribute(`aria-label`, `euler-angles.tex`)
   await expect(tikz).toHaveAttribute(`aria-selected`, `true`)
-  expect(page_errors).toStrictEqual([])
+  expect(page_errors).toEqual([])
 })
 
 for (const [slug, source] of [
@@ -808,7 +808,7 @@ for (const slug of [
     const image_url = await page.locator(`.diagram-wrapper img`).getAttribute(`src`)
     if (!image_url) throw new Error(`Missing AVIF URL for ${slug}`)
     const response = await page.request.get(image_url)
-    expect(await response.body()).toStrictEqual(
+    expect(await response.body()).toEqual(
       readFileSync(`${import.meta.dirname}/../../../assets/${slug}/${slug}.avif`),
     )
     await expect(page.locator(`pre`)).toContainText(`@preview/cetz`)

@@ -1,4 +1,3 @@
-import { building } from '$app/env'
 import type { Picture } from '@sveltejs/enhanced-img'
 import { LaTeX, Typst } from 'svelte-widgets/icons'
 
@@ -34,7 +33,7 @@ export type YamlMetadata = {
   url?: string
   date?: string
   hide?: boolean
-  preserve_colors?: boolean
+  preserve_colors?: true
   image_width: number
   image_height: number
 }
@@ -64,7 +63,10 @@ const thumbnails = import.meta.glob<Picture>(
   },
 )
 
-// Process YAML files to create figure data
+// Fixed `en` collator so build (Node) and client agree, avoiding a hydration reorder
+const { compare } = new Intl.Collator(`en`, { numeric: true })
+
+// All visible diagrams by title: the order of the home grid, prev/next links and command menu
 export const diagrams: Diagram[] = Object.entries(yaml_data)
   .filter(([_path, metadata]) => !metadata.hide)
   .map(([path, metadata]): Diagram => {
@@ -82,27 +84,13 @@ export const diagrams: Diagram[] = Object.entries(yaml_data)
     const downloads = ([`.png`, `.pdf`, `.svg`] as const).filter((ext) =>
       asset_paths.has(`${figure_basename}${ext}`),
     )
-    // build-time data-quality signal (building guard keeps it out of the client bundle)
-    if (building && downloads.length < 2) {
-      console.warn(`Diagram '${slug}' has only ${downloads.length} download asset(s)`)
-    }
-
     const image = image_files[`${figure_basename}.avif`]
     const thumbnail = thumbnails[`${figure_basename}.png`]
     if (!image || !thumbnail)
       throw new Error(`Missing AVIF artwork or thumbnail for '${slug}'`)
     return { ...metadata, slug, source_types, tags, downloads, image, thumbnail }
   })
-
-// title-sorted view of diagrams; stable order for prev/next nav, the home grid and
-// the prerendered server load (avoids coupling those to the client filter state). Fixed
-// `en` collator so build (Node) and client agree, avoiding a hydration reorder
-const diagram_collator = new Intl.Collator(`en`, { numeric: true })
-export const sorted_diagrams = diagrams.toSorted(
-  (d1, d2) =>
-    diagram_collator.compare(d1.title, d2.title) ||
-    diagram_collator.compare(d1.slug, d2.slug),
-)
+  .toSorted((d1, d2) => compare(d1.title, d2.title) || compare(d1.slug, d2.slug))
 
 export const tags = [...new Set(diagrams.flatMap((diagram) => diagram.tags))].toSorted(
   (tag_a, tag_b) => tag_a.localeCompare(tag_b),

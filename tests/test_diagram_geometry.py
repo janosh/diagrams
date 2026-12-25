@@ -7,7 +7,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from itertools import batched, pairwise, product
-from math import cos, dist, exp, fsum, hypot, radians, sin
+from math import cos, dist, erfc, exp, fsum, hypot, pi, radians, sin, sqrt
 from typing import TYPE_CHECKING
 
 import pytest
@@ -60,23 +60,11 @@ def test_standalone_artwork_has_compact_margins(
     assert all(0 <= margin <= max_margin for margin in margins), (slug, margins)
 
 
-def test_train_test_split_preserves_rows_and_table_bounds(tmp_path: Path) -> None:
+def test_train_test_split_preserves_rows_and_table_bounds() -> None:
     """Split seven schematic rows into 4/3 with correct highlights and table bounds."""
-    output_path = tmp_path / "train-test-split.svg"
-    subprocess.run(
-        [
-            "typst",
-            "compile",
-            "--root",
-            ROOT,
-            f"{ROOT}/assets/train-test-split/train-test-split.typ",
-            str(output_path),
-        ],
-        check=True,
-    )
     row_height = 72 / 2.54  # CeTZ's default unit is 1 cm, SVG coordinates are points.
     tables: list[list[tuple[float, float, str]]] = []
-    for node in ET.parse(output_path).iter("{http://www.w3.org/2000/svg}path"):
+    for node in svg_paths(compile_svg("train-test-split")):
         path = node.get("d", "")
         if node.get("stroke") != "#0099cc" or "Z" not in path:
             continue
@@ -167,22 +155,9 @@ def test_compound_layout_follows_artwork_aspect_ratios(slug: str) -> None:
   {measurements}
 )) <bounds>]
 """
-    output = subprocess.check_output(
-        [
-            "typst",
-            "query",
-            "--root",
-            ROOT,
-            "-",
-            "<bounds>",
-            "--field",
-            "value",
-            "--one",
-        ],
-        input=source,
-        text=True,
+    ((tall, wide, row, single),) = evaluate_typst(
+        "query(<bounds>).map(item => item.value)", source=source
     )
-    tall, wide, row, single = json.loads(output)
     assert tall["width"] == wide["width"] == "224pt"
     # 24pt padding leaves 200pt for artwork: tall/wide heights differ by 350pt.
     # Allow 1e-9pt for serialized layout arithmetic, far below a rendered pixel.
@@ -202,21 +177,11 @@ def test_compound_layout_follows_artwork_aspect_ratios(slug: str) -> None:
 
 def test_torus_normalization() -> None:
     """Normalize the second generator by the same complex division as the first."""
-    output = subprocess.check_output(
-        [
-            "typst",
-            "eval",
-            (
-                '{ import "/assets/tori/tori.typ": basis_u, basis_v, normalized_basis; '
-                "(basis_u, basis_v, normalized_basis) }"
-            ),
-            "--root",
-            ROOT,
-        ],
-        text=True,
-    )
     basis_u, basis_v, normalized_basis = (
-        complex(*components) for components in json.loads(output)
+        complex(*components)
+        for components in evaluate_diagram(
+            "tori", "(diagram.basis_u, diagram.basis_v, diagram.normalized_basis)"
+        )
     )
     # A few f64 arithmetic operations: allow 16 machine eps, including near zero.
     tolerance = 16 * sys.float_info.epsilon
@@ -254,6 +219,11 @@ def compile_svg(slug: str, *, source: str | None = None) -> ET.Element:
         text=True,
     )
     return ET.fromstring(svg)
+
+
+def svg_paths(root: ET.Element) -> list[ET.Element]:
+    """List a Typst SVG's paths in drawing order."""
+    return list(root.iter("{http://www.w3.org/2000/svg}path"))
 
 
 def svg_size(root: ET.Element) -> list[float]:
@@ -312,9 +282,7 @@ def test_svg_path_points(d_attr: str, expected: list[tuple[float, float]]) -> No
 
 def test_spherical_coordinates_guides_share_origin() -> None:
     """Make all four radial guides meet at the marked sphere center in the combined panel."""
-    paths = list(
-        compile_svg("change-of-variables").iter("{http://www.w3.org/2000/svg}path")
-    )
+    paths = svg_paths(compile_svg("change-of-variables"))
     guides = [
         path
         for path in paths
@@ -357,7 +325,7 @@ def test_spherical_volume_crop_bounds() -> None:
     assert len(list(root.iter("{http://www.w3.org/2000/svg}clipPath"))) == 1
     position_vectors = [
         path
-        for path in root.iter("{http://www.w3.org/2000/svg}path")
+        for path in svg_paths(root)
         if path.get("stroke") == "#000000"
         and path.get("stroke-width") == "1.2"
         and path.get("fill") == "none"
@@ -375,7 +343,7 @@ def test_euler_angles_geometry_fills_frame() -> None:
     root = compile_svg("euler-angles")
     guide_x = [
         x_coord
-        for path in root.iter("{http://www.w3.org/2000/svg}path")
+        for path in svg_paths(root)
         if "stroke-dasharray" in path.attrib and path.get("d", "").count("c") == 4
         for x_coord, _y_coord in svg_path_points(path)
     ]
@@ -423,7 +391,7 @@ def test_spherical_volume_rendering() -> None:
 #canvas(geometry)
 """
     root = compile_svg("spherical-volume-element", source=full_source)
-    paths = list(root.iter("{http://www.w3.org/2000/svg}path"))
+    paths = svg_paths(root)
     guides = [
         path
         for path in paths
@@ -587,6 +555,42 @@ def test_debye_heat_capacity_matches_independent_quadrature() -> None:
     assert actual == pytest.approx(expected, rel=1e-11, abs=0)
 
 
+def test_particle_mesh_ewald_forces_match_ewald_sum() -> None:
+    """Compare the drawn total forces with a converged 3D Ewald sum at another splitting."""
+    charges, short_range, long_range = evaluate_diagram(
+        "particle-mesh-ewald", "(diagram.charges, diagram.F-short, diagram.F-long)"
+    )
+    beta = 5  # The diagram splits at 6.4; exact forces don't depend on it.
+    waves = [wave for wave in product(range(-8, 9), repeat=3) if any(wave)]
+    images = list(product((-1, 0, 1), repeat=3))
+    for (pos_x, pos_y, charge), short, long in zip(
+        charges, short_range, long_range, strict=True
+    ):
+        expected = [0.0, 0.0]
+        for other_x, other_y, other_charge in charges:
+            delta_x, delta_y = pos_x - other_x, pos_y - other_y
+            for wave in waves:
+                k_squared = (2 * pi) ** 2 * sum(freq**2 for freq in wave)
+                green = 4 * pi / k_squared * exp(-k_squared / (4 * beta**2))
+                phase = sin(2 * pi * (wave[0] * delta_x + wave[1] * delta_y))
+                for axis in (0, 1):
+                    expected[axis] += (
+                        charge * other_charge * green * 2 * pi * wave[axis] * phase
+                    )
+            for shift in images:
+                delta = (delta_x + shift[0], delta_y + shift[1], shift[2])
+                if radius := hypot(*delta):
+                    gaussian = 2 * beta / sqrt(pi) * exp(-((beta * radius) ** 2))
+                    pair_force = erfc(beta * radius) / radius + gaussian
+                    for axis in (0, 1):
+                        expected[axis] += (
+                            charge * other_charge * pair_force * delta[axis] / radius**2
+                        )
+        actual = [near + far for near, far in zip(short, long, strict=True)]
+        # The 16-point mesh and cutoff leave errors up to 0.07 on forces up to 32.
+        assert actual == pytest.approx(expected, rel=0, abs=0.1)
+
+
 def test_einstein_microstates_exhaust_fixed_energy_allocations() -> None:
     """Show each allocation of two quanta across three modes exactly once."""
     allocations = evaluate_diagram("einstein-crystal", "diagram.allocations")
@@ -723,25 +727,13 @@ def test_compound_typography_uses_consistent_readable_sizes(
     }
 
 
-def test_sabatier_binding_regimes(tmp_path: Path) -> None:
+def test_sabatier_binding_regimes() -> None:
     """Label the correct binding regimes and anchor the optimum above the spline peak."""
     assert evaluate_diagram("sabatier-principle", "diagram.limitations") == [
         "activation of reactant",
         "desorption of product",
     ]
-    svg_path = tmp_path / "sabatier.svg"
-    subprocess.run(
-        [
-            "typst",
-            "compile",
-            "--root",
-            ROOT,
-            f"{ROOT}/assets/sabatier-principle/sabatier-principle.typ",
-            str(svg_path),
-        ],
-        check=True,
-    )
-    paths = list(ET.parse(svg_path).iter("{http://www.w3.org/2000/svg}path"))
+    paths = svg_paths(compile_svg("sabatier-principle"))
     curve = next(path for path in paths if path.get("stroke-width") == "1.2")
     leader = next(path for path in paths if path.get("stroke") == "#39cccc")
     assert paths.index(leader) < paths.index(curve)

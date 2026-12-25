@@ -184,7 +184,7 @@
     }
     for ip in range(24) {
       let phi = ip * 2 * calc.pi / 24
-      visible-lines(range(0, 61).map(i => sample(r-of-z(i * z-top / 60), phi)), wire)
+      visible-lines(range(61).map(i => sample(r-of-z(i * z-top / 60), phi)), wire)
     }
     // throat circle r = r_s
     visible-lines(ring(1.0, 180).map(((p, _)) => (p, true)), bold)

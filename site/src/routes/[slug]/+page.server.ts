@@ -1,4 +1,4 @@
-import { sorted_diagrams } from '#lib'
+import { diagrams } from '#lib'
 import { error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
 
@@ -12,7 +12,7 @@ const code_files = import.meta.glob<string>(`#assets/**/*.{tex,typ}`, {
 export const load: PageServerLoad = ({ params }) => {
   const { slug } = params
 
-  const diagram = sorted_diagrams.find((itm) => itm.slug === slug)
+  const diagram = diagrams.find((itm) => itm.slug === slug)
   if (!diagram) error(404, `Page '${slug}' not found`)
 
   const base_path = `../assets/${slug}/${slug}`

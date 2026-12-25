@@ -1,35 +1,24 @@
 #import "@preview/cetz:0.5.3": canvas, draw, drawable, util
 #import draw: bezier, circle, content, line, rect
-#let label-size = 12pt
-#let paragraph-size = 14pt
-#let heading-size = 16pt
 
+// Card with the drawing scaled to its width. Measure first: scaling to a length would wrap wide ones.
 #let card(title, body, caption) = block(
   width: 100%,
   inset: 12pt,
   radius: 8pt,
   fill: rgb("#cdd3da"),
-  breakable: false,
 )[
-  #text(size: heading-size, weight: "bold", title)
+  #text(size: 16pt, weight: "bold", title)
   #v(8pt)
-  // Measure unconstrained artwork before scaling, including content wider than its card.
   #layout(size => {
-    let artwork = text(size: label-size, body)
-    std.scale(size.width / measure(artwork).width * 100%, reflow: true, artwork)
+    let drawing = text(size: 12pt, body)
+    std.scale(size.width / measure(drawing).width * 100%, reflow: true, drawing)
   })
   #v(7pt)
-  #text(size: paragraph-size, caption)
+  #caption
 ]
 
-#let takeaway(body) = block(
-  width: 100%,
-  inset: 12pt,
-  radius: 6pt,
-  fill: rgb("#c6d8d2"),
-  breakable: false,
-  text(size: paragraph-size, body),
-)
+#let takeaway = block.with(width: 100%, inset: 12pt, radius: 6pt, fill: rgb("#c6d8d2"))
 
 // CeTZ spends ~1 ms per shape and ~4 ms per text label, so dense artwork is drawn natively in one
 // CeTZ element (`origin` inside the canvas bounds): `draw(at, unit)` places each body with
@@ -52,7 +41,7 @@
 #let tight-text = text.with(top-edge: "cap-height", bottom-edge: "bounds")
 
 #set page(width: 780pt, height: auto, margin: 22pt, fill: none)
-#set text(font: "Avenir Next", size: paragraph-size, fill: rgb("#19324f"))
+#set text(font: "Avenir Next", size: 14pt, fill: rgb("#19324f"))
 #set par(leading: 0.55em)
 
 // === 1  Compare scheduling strategies ===
@@ -87,7 +76,7 @@
   // finished structure leaves a hole rather than making room for the next one.
   #let binning-schedule = {
     let timeline = ()
-    for first in range(0, steps-needed.len(), step: slots) {
+    for first in range(steps-needed.len(), step: slots) {
       let batch = steps-needed.slice(first, first + slots)
       for step in range(calc.max(..batch)) {
         timeline.push(range(slots).map(s => if batch.at(s) > step { first + s } else { -1 }))
@@ -440,7 +429,6 @@
 Small atomistic jobs can leave a GPU underused. Batching runs several together; replacing completed jobs keeps useful work in the batch.
 #v(14pt)
 #stack(
-  dir: ttb,
   spacing: 12pt,
   card(
     [1  Compare scheduling strategies],

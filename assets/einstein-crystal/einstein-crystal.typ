@@ -81,12 +81,10 @@
     })
   ],
   anchor: "north-west",
-  padding: 0pt,
 )
 #let glyph(center_x, center_y, body, size: 18pt, color: ink) = content(
   (center_x, center_y),
   text(size: size, fill: color, body),
-  padding: 0pt,
 )
 #let equation = note.with(size: 24pt, color: ink, centered: true)
 // Plain strokes and dots as raw drawables skip CeTZ's per-element style resolution and anchors,
@@ -142,7 +140,6 @@
     (56, 34), // Optical centering against the badge.
     block(width: (width - 78) * 1pt, text(size: 23pt, fill: ink, weight: "bold", title)),
     anchor: "west",
-    padding: 0pt,
   )
   body
 })
@@ -153,14 +150,12 @@
   ))[
     #set par(leading: 0.35em)
     #stack(
-      dir: ttb,
       spacing: 7pt,
       text(size: 18pt, fill: accent, weight: "bold", title),
       text(size: 17pt, fill: muted, body),
     )
   ],
   anchor: "north-west",
-  padding: 0pt,
 )
 // Four fixed sites and their (displaced) atoms; coupling = λ blends springs into interactions.
 #let reference_cell(center_x, center_y, coupling) = {

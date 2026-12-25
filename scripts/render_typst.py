@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 
-from convert_assets import PNG_PPI, compress_svg, finalize_assets
+from convert_assets import PNG_PPI, compress_svg, finalize_assets, update_readme
 
 
 def render_typst(input_file: str) -> None:
@@ -30,10 +30,4 @@ def render_typst(input_file: str) -> None:
 
 if __name__ == "__main__":
     render_typst(sys.argv[1])
-
-    print("\nUpdate readme table listing all figures in assets/")
-    # Best effort: assets are already written, so a failed update keeps the render.
-    subprocess.run(
-        [sys.executable, f"{os.path.dirname(__file__)}/update_readme_table.py"],
-        check=False,
-    )
+    update_readme()

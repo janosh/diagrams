@@ -10,9 +10,9 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation'
   import { page } from '$app/state'
-  import { sorted_diagrams, source_langs, type SourceExt } from '#lib'
+  import { diagrams, source_langs, type SourceExt } from '#lib'
   import DiagramCard from '#lib/DiagramCard.svelte'
-  import { filters, preserve_filter_links, replace_url } from '#lib/state.svelte.js'
+  import { filters, preserve_filter_links, write_url } from '#lib/state.svelte.js'
   import Tags from '#lib/Tags.svelte'
   import { homepage, repository } from '#package.json'
   import { CodeBlock, FullscreenButton, Icon, PrevNext, Tabs } from 'svelte-widgets'
@@ -59,7 +59,7 @@
   let nav_diagrams = $derived(
     filters.filtered.some((diagram) => diagram.slug === slug)
       ? filters.filtered
-      : sorted_diagrams,
+      : diagrams,
   )
 
   const default_source = $derived(sources[0]?.ext)
@@ -73,7 +73,7 @@
     sync_url_params(
       [...filters.url_entries, [`source`, source, default_source]],
       page.url,
-      (next_url) => replace_url(page.url.hash ? next_url : `${next_url}#code`),
+      (next_url) => write_url(page.url.hash ? next_url : `${next_url}#code`),
     )
   let diagram_wrapper = $state<HTMLDivElement>()
   let selected_source = $derived(
@@ -105,7 +105,8 @@
 {#if creator || url}
   <p>
     {#if creator}
-      Creator: {#if creator_url}
+      Creator:
+      {#if creator_url}
         <a href={creator_url}>{creator}</a>
       {:else}
         {creator}
@@ -142,7 +143,7 @@
       height={image_height}
       alt={title}
       class="diagram"
-      data-preserve-colors={data.diagram.preserve_colors || undefined} />
+      data-preserve-colors={data.diagram.preserve_colors} />
   {/key}
   <FullscreenButton
     wrapper={diagram_wrapper}
@@ -150,9 +151,7 @@
     style="border: 0; font-size: 18pt; transition: color 0.2s" />
 </div>
 
-<h2>
-  <Icon icon={Download} /> Download
-</h2>
+<h2><Icon icon={Download} /> Download</h2>
 <section>
   {#each downloads as ext (ext)}
     {const { icon, label } = $derived(download_options[ext])}
@@ -163,9 +162,7 @@
   {/each}
 </section>
 
-<h2 id="code">
-  <Icon icon={Code} /> Code
-</h2>
+<h2 id="code"><Icon icon={Code} /> Code</h2>
 {#snippet source_block()}
   {#if selected_source}
     {const { ext, code } = $derived(selected_source)}
@@ -222,20 +219,20 @@
 
 <PrevNext
   items={nav_diagrams.map((diagram) => ({
+    ...diagram,
     href: diagram.slug,
     label: diagram.title,
-    diagram,
   }))}
   current={slug}
   style="max-width: var(--content-max-width); margin: auto">
-  {#snippet children({ item: { href, diagram }, kind })}
+  {#snippet children({ item, kind })}
     <div style="text-align: center">
       <h3>
-        <a href={filters.url_for(href)}>
+        <a href={filters.url_for(item.slug)}>
           {@html kind == `next` ? `Next &rarr;` : `&larr; Previous`}
         </a>
       </h3>
-      <DiagramCard item={diagram} navigation style="max-width: 280px; font-size: 10pt" />
+      <DiagramCard {item} navigation style="max-width: 280px; font-size: 10pt" />
     </div>
   {/snippet}
 </PrevNext>
@@ -279,7 +276,6 @@
     --fullscreen-btn-color: var(--text-secondary);
     --fullscreen-btn-padding: 4pt;
     &:focus-visible {
-      outline: 2px solid var(--link-color);
       outline-offset: -2px;
     }
   }
@@ -374,10 +370,6 @@
   }
   :global(.code-tabs .tabs-tab:hover) {
     color: var(--text-color);
-  }
-  :global(.code-tabs .tabs-tab:focus-visible) {
-    outline: 2px solid var(--link-color);
-    outline-offset: 2px;
   }
   :global(.code-tabs .tabs-tab[data-state='active']) {
     color: var(--text-color);

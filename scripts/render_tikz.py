@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 
-from convert_assets import pdf_to_svg_png_compressed
+from convert_assets import pdf_to_svg_png_compressed, update_readme
 
 
 def render_tikz(input_file: str) -> None:
@@ -24,10 +24,4 @@ def render_tikz(input_file: str) -> None:
 
 if __name__ == "__main__":
     render_tikz(sys.argv[1])
-
-    print("Update readme table listing all figures in assets/")
-    # Best effort: assets are already written, so a failed update keeps the render.
-    subprocess.run(
-        [sys.executable, f"{os.path.dirname(__file__)}/update_readme_table.py"],
-        check=False,
-    )
+    update_readme()
